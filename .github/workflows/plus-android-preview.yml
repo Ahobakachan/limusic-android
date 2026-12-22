@@ -24,22 +24,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
       - name: Verify SDK and prepare configuration
         run: |
-          set -euo pipefail
-          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          # Some hosted images only expose recent APIs in preview channels.
-          if [ ! -d "$ANDROID_HOME/platforms/android-37" ]; then
-            "$SDKMANAGER" --channel=3 "platforms;android-37" || true
-          fi
-          if [ ! -d "$ANDROID_HOME/platforms/android-37" ]; then
-            # This is a preview-only fallback; targetSdk remains 36. AGP will still
-            # enforce dependency minimum compileSdk and fail rather than bypass it.
-            echo "::warning::API 37 unavailable; attempting preview compile with API 36"
-            if [ ! -d "$ANDROID_HOME/platforms/android-36" ]; then
-              "$SDKMANAGER" "platforms;android-36"
-            fi
-            git ls-files '*.gradle.kts' -z | xargs -0 sed -i 's/compileSdk = 37/compileSdk = 36/g'
-          fi
-          printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
+          bash scripts/prepare-preview-sdk.check.sh
+          bash scripts/prepare-preview-sdk.sh
       - name: Host tests and debug APK
         run: >-
           ./gradlew --no-daemon
