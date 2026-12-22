@@ -23,9 +23,13 @@ class AppearanceTest {
         val picked = Appearance(theme = ThemePreset.NEON, accent = "2563EB", radius = 12f, fontFiles = listOf("/f/a.ttf"))
         assertEquals(picked, Appearance.parse(Appearance.encode(picked), DataStoreManager.THEME_COLOR_CUSTOM, "FF000000"))
         // A preset this build doesn't know falls back to Default instead of dropping everything.
-        val future = Appearance.parse("""{"theme":"TOKYO_NIGHT","accent":"16A34A"}""", DataStoreManager.THEME_COLOR_DEFAULT, "")
+        val future = Appearance.parse("""{"theme":"FUTURE_UNKNOWN_PRESET","accent":"16A34A"}""", DataStoreManager.THEME_COLOR_DEFAULT, "")
         assertEquals(ThemePreset.DEFAULT, future.theme)
         assertEquals("16A34A", future.accent)
+        // Tokyo Night is now a supported preset, not an unknown future value.
+        val tokyoNight = Appearance.parse("""{"theme":"TOKYO_NIGHT","accent":"16A34A"}""", DataStoreManager.THEME_COLOR_DEFAULT, "")
+        assertEquals(ThemePreset.TOKYO_NIGHT, tokyoNight.theme)
+        assertEquals("16A34A", tokyoNight.accent)
     }
 
     @Test
