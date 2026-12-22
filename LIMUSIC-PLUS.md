@@ -21,3 +21,7 @@ Development branch: limusic-plus-dev. Original master is kept untouched.
 ## Preview SDK fix
 
 API 37 base platforms are distributed as `platforms;android-37.0`. Keep all Gradle modules at `compileSdk = 37`, install the matching platform via SDK Manager, and accept the legacy unqualified platform only if it actually has android.jar. Do not silently downgrade to API 36 or bypass dependency metadata checks. The installer logic is covered by a fake-SDK shell check; the real GitHub runner must still verify compilation and host tests.
+
+## Preview APK collection
+
+Run 51030347524 passed Gradle host tests and APK assembly, but artifact collection assumed a fixed `androidApp-debug.apk` filename. Read AGP output metadata instead; require one unfiltered debug APK with the fork's application ID (single or universal), reject split-only/ambiguous/missing files, and verify its signature before publishing. The selector has six fixture tests; actual APK publication still needs a successful CI run. Debug signing remains runner-dependent.

@@ -24,6 +24,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
       - name: Verify SDK and prepare configuration
         run: |
+          python3 scripts/select-preview-apk.check.py
           bash scripts/prepare-preview-sdk.check.sh
           bash scripts/prepare-preview-sdk.sh
       - name: Host tests and debug APK
@@ -36,10 +37,11 @@ jobs:
       - name: Verify and collect APK
         run: |
           set -euo pipefail
-          APK=androidApp/build/outputs/apk/debug/androidApp-debug.apk
-          test -f "$APK"
+          find androidApp/build/outputs/apk -type f -print
+          APK="$(python3 scripts/select-preview-apk.py androidApp/build/outputs/apk)"
+          echo "Selected APK: $APK"
           APKSIGNER="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner"
-          "$APKSIGNER" verify "$APK"
+          "$APKSIGNER" verify --verbose "$APK"
           mkdir -p out
           cp "$APK" out/limusic-plus-0.1.0-preview-universal.apk
       - name: Upload test APK
