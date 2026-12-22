@@ -7,7 +7,7 @@
         android:shortcutShortLabel="@string/home">
         <intent
             android:targetClass="com.simohypers.limusic.MainActivity"
-            android:targetPackage="com.limusic.android"
+            android:targetPackage="com.ahobakachan.limusicplus.android"
             android:action="android.intent.action.MAIN" />
     </shortcut>
     <shortcut
@@ -17,7 +17,7 @@
         android:shortcutShortLabel="@string/search">
         <intent
             android:targetClass="com.simohypers.limusic.MainActivity"
-            android:targetPackage="com.limusic.android"
+            android:targetPackage="com.ahobakachan.limusicplus.android"
             android:action="android.intent.action.VIEW"
             android:data="limusic://search" />
     </shortcut>
@@ -28,7 +28,7 @@
         android:shortcutShortLabel="@string/library">
         <intent
             android:targetClass="com.simohypers.limusic.MainActivity"
-            android:targetPackage="com.limusic.android"
+            android:targetPackage="com.ahobakachan.limusicplus.android"
             android:action="android.intent.action.VIEW"
             android:data="limusic://library" />
     </shortcut>

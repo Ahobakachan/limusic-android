@@ -309,7 +309,7 @@ fun SongFullWidthItems(
                 verticalArrangement = Arrangement.SpaceEvenly,
             ) {
                 Text(
-                    text = track?.title ?: songEntity?.title ?: "",
+                    text = displayTrackTitle(track?.title ?: songEntity?.title ?: ""),
                     style = typo().titleSmall,
                     maxLines = 1,
                     color = contentColor,
@@ -638,7 +638,7 @@ fun SuggestItems(
                     .align(Alignment.CenterVertically),
             ) {
                 Text(
-                    text = track.title,
+                    text = displayTrackTitle(track.title),
                     style = typo().titleSmall,
                     maxLines = 1,
                     color = contentColor,
