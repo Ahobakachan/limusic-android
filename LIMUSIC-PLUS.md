@@ -10,3 +10,10 @@ Development branch: limusic-plus-dev. Original master is kept untouched.
 - CI: .github/workflows/plus-android-preview.yml runs host tests and builds a debug-signed APK, uploads an Actions artifact. Enable Actions on the fork.
 - Debug signing is not a permanent update identity: installs from different runners might require uninstalling the previous preview; back up test data first. A dedicated release key and reproducible signed release are required before public distribution.
 - No user-account or playback changes were made. Android SDK/Gradle host tests have not been run locally.
+
+## Android touch selection and group move
+
+- Already present in the Android source: native Compose long press on a selectable song row enters selection and picks that occurrence. Ordinary taps play outside selection and toggle picks inside it. The ellipsis opens the regular track menu outside selection; Back closes selection without leaving the list.
+- Keep the system long-press timeout and Compose touch slop, rather than port desktop's 450 ms mouse timer. Vertical scrolling remains a scroll, horizontal swipe-to-queue is disabled in selection, and long presses keep a picked row selected. Duplicate entries use occurrence IDs where available.
+- For group reorder (not yet implemented), add a separate Move action in the selection bar on editable, fully loaded playlists in manual order. Offer a numeric final position plus an accessible pick-destination mode with a clear insertion marker. Preserve the selected tracks' playlist order and duplicate identities. Do not overload the long press or require dragging a finger across hundreds of tracks. Any optional drag uses a dedicated handle, with auto-scroll and cancel.
+- Before release: check tap versus long press, scrolling, swipe cancellation, duplicate items, Back, paging, and actions on a real phone. Android CI remains blocked by SDK 37; the new selection regression test has not run locally.

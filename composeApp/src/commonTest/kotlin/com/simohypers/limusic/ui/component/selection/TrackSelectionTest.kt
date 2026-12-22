@@ -42,6 +42,26 @@ class TrackSelectionTest {
     }
 
     @Test
+    fun longPressEntersSelectionAndKeepsTheHeldOccurrencePicked() {
+        val rows = keyedRows(listOf(song("same", "first"), song("same", "second"), song("last")))
+        val s = TrackSelection()
+        assertEquals(false, s.active)
+        s.start(rows[1].first, rows[1].second)
+        assertTrue(s.active)
+        assertEquals(1, s.count)
+        assertTrue(s.has(rows[1].first))
+        // Repeated holds are idempotent, not a second toggle or a pick of the other copy.
+        s.start(rows[1].first, rows[1].second)
+        assertEquals(1, s.count)
+        assertEquals(false, s.has(rows[0].first))
+        s.toggle(rows[0].first, rows[0].second)
+        assertEquals(listOf("first", "second"), s.tracks(rows).map { it.setVideoId })
+        s.exit()
+        assertEquals(false, s.active)
+        assertEquals(0, s.count)
+    }
+
+    @Test
     fun aResortKeepsPicksUntilTheLastPage() {
         val all = keyedRows(listOf(song("a", "A"), song("b", "B"), song("c", "C")))
         val s = TrackSelection()
