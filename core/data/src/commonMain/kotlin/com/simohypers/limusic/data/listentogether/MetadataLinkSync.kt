@@ -1,0 +1,169 @@
+package com.simohypers.limusic.data.listentogether
+
+import com.simohypers.limusic.domain.data.model.metadata.*
+import com.simohypers.limusic.domain.manager.DataStoreManager
+import com.simohypers.limusic.listentogether.DeviceLinkSession
+import com.simohypers.limusic.listentogether.LinkConnection
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlin.io.encoding.Base64
+import kotlin.random.Random
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
+import okio.ByteString.Companion.toByteString
+
+/** Receives a complete read-only desktop snapshot. Old cache stays visible until SHA-256,
+ * schema and chunk bounds all pass; a failed transfer never clears the offline copy. */
+@OptIn(ExperimentalTime::class)
+internal class MetadataLinkSync(
+    private val session: DeviceLinkSession,
+    private val store: DataStoreManager,
+    private val scope: CoroutineScope,
+) {
+    private data class Transfer(
+        val source: String,
+        val request: String,
+        val known: String,
+        var revision: String = "",
+        var total: Int = 0,
+        val chunks: MutableList<ByteArray> = mutableListOf(),
+        var size: Int = 0,
+        var sentAt: Long = 0,
+        var retries: Int = 0,
+    )
+    private val lock = Mutex()
+    private var transfer: Transfer? = null
+    private var lastSource = ""
+    private var lastRefresh = ""
+    private var nextAt = 0L
+    private var lastStatus = ""
+    private var cachedRaw: String? = null
+    private var cachedMirror: MetadataMirror? = null
+    private val revisionPattern = Regex("[a-f0-9]{64}")
+
+    fun start() {
+        scope.launch {
+            while (true) {
+                try { lock.withLock { tick() } }
+                catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (_: Exception) { transfer = null; nextAt = now() + 60_000; status("error") }
+                delay(3_000)
+            }
+        }
+    }
+
+    private fun now() = Clock.System.now().toEpochMilliseconds()
+    private suspend fun status(value: String) {
+        if (lastStatus == value) return
+        store.putString(METADATA_SYNC_STATUS, value)
+        lastStatus = value
+    }
+    private fun online(source: String): Boolean {
+        val link = session.state.value
+        return session.metadataSecureRelay() && link.connection == LinkConnection.CONNECTED &&
+            link.users.any { it.userId == source && it.userId != link.selfId && it.isConnected }
+    }
+    private suspend fun tick() {
+        if (store.getString(METADATA_CLEAR).first() == "true") {
+            transfer = null
+            store.putMetadataMirror("")
+            store.putString(METADATA_CLEAR, "")
+            cachedRaw = null
+            cachedMirror = null
+        }
+        val source = store.getString(METADATA_SOURCE).first().orEmpty()
+        val refresh = store.getString(METADATA_REFRESH).first().orEmpty()
+        if (source != lastSource || refresh != lastRefresh) {
+            transfer = null
+            nextAt = 0
+            lastSource = source
+            lastRefresh = refresh
+        }
+        if (source.isBlank()) { transfer = null; status("off"); return }
+        if (!online(source)) { transfer = null; nextAt = 0; status("waiting"); return }
+        val t = transfer
+        if (t != null) {
+            if (now() - t.sentAt >= 15_000) {
+                if (t.retries++ >= 3) {
+                    transfer = null; nextAt = now() + 60_000; status("unavailable")
+                } else send(t)
+            }
+            return
+        }
+        if (now() < nextAt) return
+        val raw = store.metadataMirror.first()
+        if (raw != cachedRaw) {
+            cachedMirror = parseMetadataMirror(raw)
+            cachedRaw = raw
+        }
+        val known = cachedMirror?.takeIf { it.source == source }?.revision.orEmpty()
+        val fresh = Transfer(source, Random.nextLong().toULong().toString(16) + now().toString(16), known)
+        transfer = fresh
+        status("syncing")
+        send(fresh)
+    }
+    private fun send(t: Transfer) {
+        t.sentAt = now()
+        session.sync(t.source, buildJsonObject {
+            put("kind", "sync_metadata_pull"); put("v", 1); put("request", t.request)
+            put("revision", if (t.chunks.isEmpty()) t.known else t.revision)
+            put("index", t.chunks.size)
+        })
+    }
+
+    suspend fun receive(from: String, a: JsonObject) = lock.withLock {
+        val t = transfer ?: return@withLock
+        if (from != t.source || store.getString(METADATA_SOURCE).first() != from ||
+            store.getString(METADATA_REFRESH).first().orEmpty() != lastRefresh ||
+            !online(from) || a.str("request") != t.request ||
+            a.long("v") != 1L || a.long("index") != t.chunks.size.toLong()) return@withLock
+        val error = a.str("error")
+        if (error != null) {
+            transfer = null; nextAt = now() + 60_000
+            status(if (error == "too_large") "too_large" else "unavailable")
+            return@withLock
+        }
+        val revision = a.str("revision").orEmpty()
+        if (!revision.matches(revisionPattern)) return@withLock
+        if (a.bool("unchanged")) {
+            if (t.chunks.isEmpty() && revision == t.known && revision.isNotEmpty()) {
+                transfer = null; nextAt = now() + 60_000; status("ready")
+            }
+            return@withLock
+        }
+        val totalLong = a.long("total")
+        if (totalLong !in 1L..METADATA_MAX_CHUNKS.toLong()) return@withLock
+        val total = totalLong.toInt()
+        val encoded = a.str("chunk") ?: return@withLock
+        if (total !in 1..METADATA_MAX_CHUNKS || encoded.length > METADATA_CHUNK_BYTES * 4 / 3 ||
+            encoded.length % 4 != 0 || !encoded.matches(Regex("[A-Za-z0-9+/]+={0,2}"))) return@withLock
+        val chunk = runCatching { Base64.decode(encoded) }.getOrNull() ?: return@withLock
+        if (chunk.isEmpty() || chunk.size > METADATA_CHUNK_BYTES || t.chunks.size >= total ||
+            (t.chunks.size < total - 1 && chunk.size != METADATA_CHUNK_BYTES) ||
+            t.size + chunk.size > METADATA_MAX_BYTES) return@withLock
+        if (t.chunks.isEmpty()) { t.revision = revision; t.total = total }
+        if (t.revision != revision || t.total != total) return@withLock
+        t.chunks.add(chunk); t.size += chunk.size; t.retries = 0
+        if (t.chunks.size < t.total) { send(t); return@withLock }
+        transfer = null
+        nextAt = now() + 60_000
+        val bytes = ByteArray(t.size)
+        var offset = 0
+        for (part in t.chunks) { part.copyInto(bytes, offset); offset += part.size }
+        if (bytes.toByteString().sha256().hex() != revision) { status("error"); return@withLock }
+        val snapshot = parseMetadataSnapshot(bytes.decodeToString(throwOnInvalidSequence = true))
+        if (snapshot == null) { status("error"); return@withLock }
+        // Check the opt-in again immediately before publishing the local copy.
+        if (store.getString(METADATA_SOURCE).first() != from ||
+            store.getString(METADATA_REFRESH).first().orEmpty() != lastRefresh) return@withLock
+        store.putMetadataMirror(encodeMetadataMirror(MetadataMirror(from, revision, snapshot)))
+        status("ready")
+    }
+}

@@ -200,14 +200,17 @@ fun PlaylistScreen(
     val ai = aiFilter()
     val unfolded = remember(rows, folding, ai) { if (folding) rows.filter { (_, it) -> ai.song(it) != Ai.Hide } else rows }
     // Filtered as keyed rows, so a pick the search hides is still that row.
+    val syncedTracks = com.simohypers.limusic.ui.metadata.LocalMetadataMirror.current.tracks
     val shownRows =
-        remember(unfolded, query, showSearchBar) {
+        remember(unfolded, query, showSearchBar, syncedTracks) {
             if (query.isEmpty() || !showSearchBar) {
                 unfolded
             } else {
                 unfolded.filter { (_, it) ->
-                    it.title.contains(query, ignoreCase = true) ||
-                        it.artists?.joinToString(", ")?.contains(query, ignoreCase = true) == true
+                    val edited = syncedTracks[it.videoId]
+                    (edited?.title ?: it.title).contains(query, ignoreCase = true) ||
+                        (edited?.artists ?: it.artists?.joinToString(", "))?.contains(query, ignoreCase = true) == true ||
+                        edited?.album?.contains(query, ignoreCase = true) == true
                 }
             }
         }

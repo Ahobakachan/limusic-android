@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.simohypers.limusic.data.dataStore.DataStoreManagerImpl
 import com.simohypers.limusic.data.dataStore.createDataStoreInstance
+import com.simohypers.limusic.data.dataStore.createMetadataDataStoreInstance
 import com.simohypers.limusic.data.db.Converters
 import com.simohypers.limusic.data.db.MusicDatabase
 import com.simohypers.limusic.data.db.datasource.LocalDataSource
@@ -52,7 +53,7 @@ val databaseModule =
         }
         // DatastoreManager
         single<DataStoreManager>(createdAtStart = true) {
-            DataStoreManagerImpl(get<DataStore<Preferences>>())
+            DataStoreManagerImpl(get<DataStore<Preferences>>(), createMetadataDataStoreInstance())
         }
 
         // Move YouTube from Singleton to Koin DI

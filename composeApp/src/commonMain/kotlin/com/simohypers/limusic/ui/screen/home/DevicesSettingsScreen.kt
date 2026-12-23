@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -62,6 +63,28 @@ import com.simohypers.limusic.ui.theme.typo
 import com.simohypers.limusic.viewModel.DeviceLinkViewModel
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
+import com.simohypers.limusic.domain.manager.DataStoreManager
+import com.simohypers.limusic.domain.data.model.metadata.METADATA_CLEAR
+import com.simohypers.limusic.domain.data.model.metadata.METADATA_SOURCE
+import com.simohypers.limusic.domain.data.model.metadata.METADATA_REFRESH
+import com.simohypers.limusic.domain.data.model.metadata.METADATA_SYNC_STATUS
+import com.simohypers.limusic.ui.metadata.LocalMetadataMirror
+import kotlinx.coroutines.launch
+import kotlin.random.Random
+import limusic.composeapp.generated.resources.metadata_sync_title
+import limusic.composeapp.generated.resources.metadata_sync_hint
+import limusic.composeapp.generated.resources.metadata_sync_source
+import limusic.composeapp.generated.resources.metadata_sync_source_hint
+import limusic.composeapp.generated.resources.metadata_sync_off
+import limusic.composeapp.generated.resources.metadata_sync_waiting
+import limusic.composeapp.generated.resources.metadata_sync_running
+import limusic.composeapp.generated.resources.metadata_sync_ready
+import limusic.composeapp.generated.resources.metadata_sync_unavailable
+import limusic.composeapp.generated.resources.metadata_sync_too_large
+import limusic.composeapp.generated.resources.metadata_sync_error
+import limusic.composeapp.generated.resources.metadata_sync_counts
+import limusic.composeapp.generated.resources.metadata_sync_refresh
+import limusic.composeapp.generated.resources.metadata_sync_clear
 import org.koin.compose.viewmodel.koinViewModel
 import limusic.composeapp.generated.resources.Res
 import limusic.composeapp.generated.resources.devices
@@ -117,6 +140,11 @@ fun DevicesSettingsScreen(
     viewModel: DeviceLinkViewModel = koinViewModel(),
 ) {
     val link by viewModel.link.collectAsStateWithLifecycle()
+    val store = koinInject<DataStoreManager>()
+    val scope = rememberCoroutineScope()
+    val metadataSource by remember(store) { store.getString(METADATA_SOURCE) }.collectAsStateWithLifecycle(initialValue = null)
+    val metadataStatus by remember(store) { store.getString(METADATA_SYNC_STATUS) }.collectAsStateWithLifecycle(initialValue = null)
+    val mirror = LocalMetadataMirror.current
     var menuFor by remember { mutableStateOf<LinkedDevice?>(null) }
 
     Column(
@@ -158,6 +186,33 @@ fun DevicesSettingsScreen(
                     Text(stringResource(Res.string.devices_unlink_phone_hint), style = typo().bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
+            SettingLabel(stringResource(Res.string.metadata_sync_title))
+            Text(stringResource(Res.string.metadata_sync_hint), style = typo().bodySmall)
+            Text(stringResource(when {
+                metadataSource.isNullOrBlank() -> Res.string.metadata_sync_off
+                link.connection != LinkConnection.Connected -> Res.string.metadata_sync_waiting
+                else -> when (metadataStatus) {
+                    "ready" -> Res.string.metadata_sync_ready
+                    "syncing" -> Res.string.metadata_sync_running
+                    "too_large" -> Res.string.metadata_sync_too_large
+                    "unavailable" -> Res.string.metadata_sync_unavailable
+                    "error" -> Res.string.metadata_sync_error
+                    else -> Res.string.metadata_sync_waiting
+                }
+            }), style = typo().bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(Res.string.metadata_sync_counts, mirror.tracks.size, mirror.covers.size), style = typo().bodySmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(enabled = !metadataSource.isNullOrBlank(), onClick = {
+                    scope.launch { store.putString(METADATA_REFRESH, Random.nextLong().toString()) }
+                }) { Text(stringResource(Res.string.metadata_sync_refresh)) }
+                TextButton(enabled = mirror.tracks.isNotEmpty() || mirror.covers.isNotEmpty(), onClick = {
+                    scope.launch {
+                        store.putString(METADATA_SOURCE, "")
+                        store.putString(METADATA_REFRESH, Random.nextLong().toString())
+                        store.putString(METADATA_CLEAR, "true")
+                    }
+                }) { Text(stringResource(Res.string.metadata_sync_clear)) }
+            }
             Spacer(Modifier.height(innerPadding.calculateBottomPadding() + 24.dp))
         }
     }
@@ -191,6 +246,21 @@ fun DevicesSettingsScreen(
                 }
                 Spacer(Modifier.width(10.dp))
                 Switch(checked = sharing, onCheckedChange = null)
+            }
+            Row(
+                Modifier.fillMaxWidth().clip(rounded(12.dp)).toggleable(
+                    value = metadataSource == device.id, role = Role.Switch,
+                    onValueChange = { on -> scope.launch {
+                        store.putString(METADATA_SOURCE, if (on) device.id else "")
+                    } },
+                ).padding(vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(Res.string.metadata_sync_source), style = typo().labelMedium, color = colors.content)
+                    Text(stringResource(Res.string.metadata_sync_source_hint), style = typo().bodySmall, color = colors.subtitle)
+                }
+                Switch(checked = metadataSource == device.id, onCheckedChange = null)
             }
             Column(
                 Modifier

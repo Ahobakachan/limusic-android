@@ -1333,4 +1333,18 @@
     <string name="plus_move_position_range">Position (1–%1$d)</string>
     <string name="plus_move_saved">Playlist order saved</string>
     <string name="plus_move_failed">Move stopped. Reloading the order from YouTube Music. Some moves may have been applied.</string>
+    <string name="metadata_sync_title">Track metadata sync</string>
+    <string name="metadata_sync_hint">Choose a connected computer in its device menu and enable metadata sharing on the computer. Edits and covers are copied over TLS; cached data works offline.</string>
+    <string name="metadata_sync_source">Receive custom metadata from this device</string>
+    <string name="metadata_sync_source_hint">Use this desktop as the source for edits and covers. A completed sync replaces the previous offline copy.</string>
+    <string name="metadata_sync_off">Sync off — offline copy retained</string>
+    <string name="metadata_sync_waiting">Waiting for computer</string>
+    <string name="metadata_sync_running">Synchronizing…</string>
+    <string name="metadata_sync_ready">Up to date</string>
+    <string name="metadata_sync_unavailable">No reply — check desktop sharing and version</string>
+    <string name="metadata_sync_too_large">Snapshot exceeds 16 MiB</string>
+    <string name="metadata_sync_error">Sync failed — previous copy retained</string>
+    <string name="metadata_sync_counts">Cached: %1$d tracks · %2$d covers</string>
+    <string name="metadata_sync_refresh">Sync now</string>
+    <string name="metadata_sync_clear">Stop and clear copy</string>
 </resources>

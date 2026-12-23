@@ -32,6 +32,7 @@ jobs:
           ./gradlew --no-daemon
           -Dorg.gradle.jvmargs="-Xmx4g -XX:+UseParallelGC -Dfile.encoding=UTF-8"
           -Pkotlin.daemon.jvmargs=-Xmx2g
+          :domain:testAndroidHostTest
           :composeApp:testAndroidHostTest
           :androidApp:assembleDebug
       - name: Verify and collect APK

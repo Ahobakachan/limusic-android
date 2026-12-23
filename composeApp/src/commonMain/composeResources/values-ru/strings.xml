@@ -6,4 +6,18 @@
     <string name="plus_move_position_range">Позиция (1–%1$d)</string>
     <string name="plus_move_saved">Порядок плейлиста сохранён</string>
     <string name="plus_move_failed">Перемещение остановлено. Загружаем порядок из YouTube Music. Часть изменений могла сохраниться.</string>
+    <string name="metadata_sync_title">Синхронизация метаданных</string>
+    <string name="metadata_sync_hint">Выбери компьютер в меню устройства и разреши обмен на ПК. Правки и обложки передаются через TLS; копия работает офлайн.</string>
+    <string name="metadata_sync_source">Получать метаданные с этого устройства</string>
+    <string name="metadata_sync_source_hint">Использовать этот ПК как источник правок и обложек. Завершённая синхронизация заменит предыдущую офлайн-копию.</string>
+    <string name="metadata_sync_off">Синхронизация выключена — копия сохранена</string>
+    <string name="metadata_sync_waiting">Ожидание компьютера</string>
+    <string name="metadata_sync_running">Синхронизация…</string>
+    <string name="metadata_sync_ready">Данные актуальны</string>
+    <string name="metadata_sync_unavailable">Нет ответа — проверь разрешение и версию ПК</string>
+    <string name="metadata_sync_too_large">Копия превышает 16 МиБ</string>
+    <string name="metadata_sync_error">Ошибка синхронизации — прежняя копия сохранена</string>
+    <string name="metadata_sync_counts">В копии: %1$d треков · %2$d обложек</string>
+    <string name="metadata_sync_refresh">Синхронизировать</string>
+    <string name="metadata_sync_clear">Отключить и очистить копию</string>
 </resources>

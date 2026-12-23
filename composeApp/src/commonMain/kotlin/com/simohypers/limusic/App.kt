@@ -97,6 +97,7 @@ import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.getString
 import org.koin.compose.koinInject
+import com.simohypers.limusic.ui.metadata.ProvideMetadataMirror
 import limusic.composeapp.generated.resources.Res
 import limusic.composeapp.generated.resources.notification
 import limusic.composeapp.generated.resources.this_link_is_not_supported
@@ -387,6 +388,7 @@ fun App(
     val isTablet = windowSize.isWidthAtLeastBreakpoint(WIDTH_DP_MEDIUM_LOWER_BOUND)
     val isTabletLandscape = isTablet && currentOrientation() == Orientation.LANDSCAPE
 
+    ProvideMetadataMirror {
     AppTheme(
         themeMode = themeMode,
         appearance = appearance,
@@ -593,6 +595,7 @@ fun App(
                 }
             },
         )
+    }
     }
 }
 

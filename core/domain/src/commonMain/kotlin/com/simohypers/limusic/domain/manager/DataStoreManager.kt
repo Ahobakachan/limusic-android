@@ -51,6 +51,10 @@ interface DataStoreManager {
         value: String,
     )
 
+    /** Private received metadata snapshot, kept in its own datastore. */
+    val metadataMirror: Flow<String?>
+    suspend fun putMetadataMirror(value: String)
+
     val loggedIn: Flow<String>
     val cookie: Flow<String>
     val pageId: Flow<String>

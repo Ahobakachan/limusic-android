@@ -31,6 +31,7 @@ import com.simohypers.limusic.common.STREAM_QUALITY
 
 internal class DataStoreManagerImpl(
     private val settingsDataStore: DataStore<Preferences>,
+    private val metadataDataStore: DataStore<Preferences>,
 ) : DataStoreManager {
     override val appVersion: Flow<String> =
         settingsDataStore.data.map { preferences ->
@@ -148,6 +149,15 @@ internal class DataStoreManagerImpl(
             settingsDataStore.edit { settings ->
                 settings[stringPreferencesKey(key)] = value
             }
+        }
+    }
+
+    override val metadataMirror: Flow<String?> =
+        metadataDataStore.data.map { it[stringPreferencesKey("snapshot")] }
+
+    override suspend fun putMetadataMirror(value: String) {
+        withContext(Dispatchers.IO) {
+            metadataDataStore.edit { it[stringPreferencesKey("snapshot")] = value }
         }
     }
 
@@ -1385,3 +1395,4 @@ internal class DataStoreManagerImpl(
 }
 
 expect fun createDataStoreInstance(): DataStore<Preferences>
+expect fun createMetadataDataStoreInstance(): DataStore<Preferences>

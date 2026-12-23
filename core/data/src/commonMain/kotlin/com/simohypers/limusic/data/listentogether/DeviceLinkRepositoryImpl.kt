@@ -9,6 +9,7 @@ import com.simohypers.limusic.domain.data.model.listentogether.LinkedDevice
 import com.simohypers.limusic.domain.data.model.listentogether.PairResult
 import com.simohypers.limusic.domain.data.model.listentogether.RoomTrack
 import com.simohypers.limusic.domain.manager.DataStoreManager
+import com.simohypers.limusic.domain.data.model.metadata.METADATA_SOURCE
 import com.simohypers.limusic.domain.mediaservice.handler.MediaPlayerHandler
 import com.simohypers.limusic.domain.repository.DeviceLinkRepository
 import kotlinx.coroutines.CoroutineScope
@@ -136,6 +137,7 @@ internal class DeviceLinkRepositoryImpl(
             session.events.collect {
                 if (it is LinkEvent.Kicked) {
                     dataStore.putString(KEY_LINK, "")
+                    dataStore.putString(METADATA_SOURCE, "")
                     dataStore.putString(KEY_LAST_ROOM, "")
                 }
             }
@@ -199,12 +201,18 @@ internal class DeviceLinkRepositoryImpl(
             ClaimResult.Unreachable -> PairResult.Unreachable
         }
 
-    override fun unlink(deviceId: String) = session.unlink(deviceId)
+    override fun unlink(deviceId: String) {
+        session.unlink(deviceId)
+        scope.launch {
+            if (dataStore.getString(METADATA_SOURCE).first() == deviceId) dataStore.putString(METADATA_SOURCE, "")
+        }
+    }
 
     override fun unlinkThisPhone() {
         session.leave()
         scope.launch {
             dataStore.putString(KEY_LINK, "")
+            dataStore.putString(METADATA_SOURCE, "")
             dataStore.putString(KEY_LAST_ROOM, "")
         }
     }

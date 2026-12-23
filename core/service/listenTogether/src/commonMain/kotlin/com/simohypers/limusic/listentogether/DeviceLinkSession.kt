@@ -248,6 +248,8 @@ class DeviceLinkSession(
         scope.launch { client.send(MessageTypes.REMOTE, RemotePayload(action, to = to)) }
     }
 
+    fun metadataSecureRelay(): Boolean = server.isEmpty() || server.startsWith("wss://")
+
     /** Shared data for one other device. Dropped by the server when [to] is offline. */
     fun sync(
         to: String,

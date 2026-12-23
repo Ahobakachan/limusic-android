@@ -74,6 +74,8 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import org.koin.compose.koinInject
+import com.simohypers.limusic.ui.metadata.LocalMetadataMirror
+import com.simohypers.limusic.ui.metadata.mirrorCover
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.abs
 
@@ -383,6 +385,9 @@ private fun MiniPlayerTrack(
     // Dynamic shuffle lined this track up.
     suggested: Boolean,
 ) {
+    val tracks = LocalMetadataMirror.current.tracks
+    val mirror = song?.videoId?.let { tracks[it] }
+    val cover = mirrorCover(song?.videoId, song?.thumbnails)
     Row(
         Modifier
             .fillMaxSize()
@@ -393,9 +398,9 @@ private fun MiniPlayerTrack(
             model =
                 ImageRequest
                     .Builder(LocalPlatformContext.current)
-                    .data(song?.thumbnails)
-                    .diskCachePolicy(CachePolicy.ENABLED)
-                    .diskCacheKey(song?.thumbnails)
+                    .data(cover)
+                    .diskCachePolicy(if (cover is ByteArray) CachePolicy.DISABLED else CachePolicy.ENABLED)
+                    .diskCacheKey(if (cover is ByteArray) null else song?.thumbnails)
                     .crossfade(300)
                     .build(),
             contentDescription = null,
@@ -412,7 +417,7 @@ private fun MiniPlayerTrack(
             val ai = aiFilter()
             TitleWithSuggestedMark(suggested, size = 12.dp, ai = song != null && ai.song(song) != Ai.Clean) { weight ->
                 Text(
-                    text = song?.title.orEmpty(),
+                    text = mirror?.title ?: song?.title.orEmpty(),
                     style = typo().titleSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -430,7 +435,7 @@ private fun MiniPlayerTrack(
                 )
             } else {
                 Text(
-                    text = song?.artistName?.joinToString(", ").orEmpty(),
+                    text = mirror?.artists ?: song?.artistName?.joinToString(", ").orEmpty(),
                     style = typo().bodySmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

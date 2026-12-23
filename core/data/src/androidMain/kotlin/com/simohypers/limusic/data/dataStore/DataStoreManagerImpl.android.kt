@@ -12,3 +12,5 @@ actual fun createDataStoreInstance(): DataStore<Preferences> {
         producePath = { getKoin().get<Context>().filesDir.resolve("datastore/$SETTINGS_FILENAME.preferences_pb").absolutePath }
     )
 }
+actual fun createMetadataDataStoreInstance(): DataStore<Preferences> =
+    createDataStore { getKoin().get<Context>().filesDir.resolve("datastore/plus-metadata-mirror.preferences_pb").absolutePath }

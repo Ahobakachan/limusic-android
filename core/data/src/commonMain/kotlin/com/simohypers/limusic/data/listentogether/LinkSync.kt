@@ -100,7 +100,10 @@ internal class LinkSync(
     /** The look this class wrote last, so its own write isn't taken for a change by the user. */
     private var appliedTheme: String? = null
 
+    private val metadata = MetadataLinkSync(session, dataStore, scope)
+
     fun start() {
+        metadata.start()
         scope.launch {
             session.events.collect { e ->
                 when (e) {
@@ -202,6 +205,7 @@ internal class LinkSync(
                 if (sharing && h.searches) sendSearches(from)
                 if (h.theme) sendTheme(from)
             }
+            "sync_metadata_reply" -> metadata.receive(from, a)
             "sync_pull" -> if (sharing && heard.value[from]?.history == true) sendPlays(from, a.long("plays_since"))
             "sync_plays" -> if (sharing) receivePlays(from, a)
             "sync_searches" -> if (sharing) receiveSearches(a)

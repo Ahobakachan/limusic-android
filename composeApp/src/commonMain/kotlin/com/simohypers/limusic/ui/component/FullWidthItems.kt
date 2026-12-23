@@ -110,6 +110,8 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
+import com.simohypers.limusic.ui.metadata.LocalMetadataMirror
+import com.simohypers.limusic.ui.metadata.mirrorCover
 import limusic.composeapp.generated.resources.Res
 import limusic.composeapp.generated.resources.add_to_queue
 import limusic.composeapp.generated.resources.album
@@ -170,6 +172,7 @@ fun SongFullWidthItems(
         .mapNotNull { it?.downloadState }
         .collectAsState(initial = DownloadState.STATE_NOT_DOWNLOADED)
     val itemVideoId = track?.videoId ?: songEntity?.videoId ?: ""
+    val mirror = LocalMetadataMirror.current.tracks[itemVideoId]
     val accent = MaterialTheme.colorScheme.primary
     // Picking fades the row in and pops the tick, rather than switching in one frame.
     val rowTint by animateColorAsState(if (isSelected) accent.copy(alpha = 0.18f) else Color.Transparent, label = "rowTint")
@@ -265,13 +268,14 @@ fun SongFullWidthItems(
                 if (index == null) {
                     // The cover stays on the playing row; the bars play over it.
                     val thumb = track?.thumbnails?.lastOrNull()?.url ?: songEntity?.thumbnails
+                    val cover = mirrorCover(itemVideoId, thumb)
                     AsyncImage(
                         model =
                             ImageRequest
                                 .Builder(LocalPlatformContext.current)
-                                .data(thumb)
-                                .diskCachePolicy(CachePolicy.ENABLED)
-                                .diskCacheKey(thumb)
+                                .data(cover)
+                                .diskCachePolicy(if (cover is ByteArray) CachePolicy.DISABLED else CachePolicy.ENABLED)
+                                .diskCacheKey(if (cover is ByteArray) null else thumb)
                                 .crossfade(true)
                                 .build(),
                         placeholder = rememberHolderPainter(),
@@ -321,7 +325,7 @@ fun SongFullWidthItems(
                 verticalArrangement = Arrangement.SpaceEvenly,
             ) {
                 Text(
-                    text = displayTrackTitle(track?.title ?: songEntity?.title ?: ""),
+                    text = mirror?.title ?: displayTrackTitle(track?.title ?: songEntity?.title ?: ""),
                     style = typo().titleSmall,
                     maxLines = 1,
                     color = contentColor,
@@ -382,7 +386,7 @@ fun SongFullWidthItems(
                     }
                     Text(
                         text =
-                            (
+                            mirror?.artists ?: (
                                 track?.artists?.toListName()?.connectArtists()
                                     ?: songEntity?.artistName?.connectArtists()
                             ) ?: "",

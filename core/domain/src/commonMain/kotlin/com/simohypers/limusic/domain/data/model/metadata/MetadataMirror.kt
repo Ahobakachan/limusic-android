@@ -1,0 +1,107 @@
+package com.simohypers.limusic.domain.data.model.metadata
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlin.io.encoding.Base64
+
+const val METADATA_SOURCE = "plus_metadata_source"
+const val METADATA_SYNC_STATUS = "plus_metadata_status"
+const val METADATA_REFRESH = "plus_metadata_refresh"
+const val METADATA_CLEAR = "plus_metadata_clear"
+const val METADATA_MAX_BYTES = 16 * 1024 * 1024
+const val METADATA_CHUNK_BYTES = 48 * 1024
+const val METADATA_MAX_CHUNKS = (METADATA_MAX_BYTES + METADATA_CHUNK_BYTES - 1) / METADATA_CHUNK_BYTES
+private val videoId = Regex("[A-Za-z0-9_-]{11}")
+private val revisionId = Regex("[a-f0-9]{64}")
+private val channelId = Regex("UC[A-Za-z0-9_-]{22}")
+
+@Serializable
+data class MirrorCredit(val text: String, val id: String? = null)
+
+@Serializable
+data class MirrorTrack(
+    val title: String,
+    val artists: String,
+    val artistId: String? = null,
+    val artistCredits: List<MirrorCredit>? = null,
+    val album: String? = null,
+    val year: String? = null,
+    val lyrics: String? = null,
+) {
+    fun valid() = title.length <= 16384 && artists.length <= 16384 &&
+        (album?.length ?: 0) <= 16384 && (lyrics?.length ?: 0) <= 50000 &&
+        (year == null || year.matches(Regex("(?:[0-9]{4})?"))) &&
+        (artistId == null || artistId.matches(channelId)) &&
+        (artistCredits == null || artistCredits.size <= 30 && artistCredits.all {
+            it.text.isNotBlank() && it.text.length <= 16384 && (it.id == null || it.id.matches(channelId))
+        })
+}
+@Serializable
+data class MirrorMetadataRow(val id: String, val value: MirrorTrack)
+@Serializable
+data class MirrorArtworkRow(val id: String, val jpeg: String)
+
+@Serializable
+data class MetadataSnapshot(
+    val format: String,
+    val version: Int,
+    val exportedAt: Long,
+    val metadata: List<MirrorMetadataRow>,
+    val artwork: List<MirrorArtworkRow>,
+) {
+    fun valid(): Boolean = format == "limusic-plus-metadata" && version == 1 && exportedAt == 0L &&
+        metadata.size <= 100000 && artwork.size <= 100000 &&
+        metadata.map { it.id }.toSet().size == metadata.size &&
+        artwork.map { it.id }.toSet().size == artwork.size &&
+        metadata.all { it.id.matches(videoId) && it.value.valid() } &&
+        artwork.all { it.id.matches(videoId) && validMirrorJpeg(it.jpeg) }
+}
+
+@Serializable
+data class MetadataMirror(val source: String, val revision: String, val snapshot: MetadataSnapshot) {
+    val tracks: Map<String, MirrorTrack> get() = snapshot.metadata.associate { it.id to it.value }
+    val covers: Map<String, String> get() = snapshot.artwork.associate { it.id to it.jpeg }
+}
+
+private val mirrorJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
+fun parseMetadataSnapshot(raw: String): MetadataSnapshot? =
+    if (raw.length > METADATA_MAX_BYTES) null else runCatching {
+        mirrorJson.decodeFromString<MetadataSnapshot>(raw).takeIf { it.valid() }
+    }.getOrNull()
+
+fun encodeMetadataMirror(mirror: MetadataMirror): String = mirrorJson.encodeToString(MetadataMirror.serializer(), mirror)
+
+fun parseMetadataMirror(raw: String?): MetadataMirror? =
+    raw?.takeIf { it.length <= METADATA_MAX_BYTES * 2 }?.let {
+        runCatching { mirrorJson.decodeFromString<MetadataMirror>(it).takeIf { m ->
+            m.source.isNotBlank() && m.source.length <= 128 && m.revision.matches(revisionId) && m.snapshot.valid()
+        } }.getOrNull()
+    }
+
+private fun validMirrorJpeg(encoded: String): Boolean {
+    if (encoded.isEmpty() || encoded.length > 2796204 || encoded.length % 4 != 0 ||
+        !encoded.matches(Regex("[A-Za-z0-9+/]+={0,2}"))) return false
+    val b = runCatching { Base64.decode(encoded) }.getOrNull() ?: return false
+    if (b.size < 4 || b.size > 2 * 1024 * 1024) return false
+    fun byte(i: Int) = b[i].toInt() and 255
+    if (byte(0) != 255 || byte(1) != 216 || byte(b.size - 2) != 255 || byte(b.size - 1) != 217) return false
+    var i = 2
+    while (i < b.size - 1) {
+        if (byte(i++) != 255) return false
+        while (i < b.size && byte(i) == 255) i++
+        if (i >= b.size) return false
+        val marker = byte(i++)
+        if (marker == 218 || marker == 217 || i + 2 > b.size) return false
+        val length = byte(i) * 256 + byte(i + 1)
+        if (length < 2 || i + length > b.size) return false
+        if (marker in 192..207 && marker !in listOf(196, 200, 204)) {
+            if (length < 8) return false
+            val h = byte(i + 3) * 256 + byte(i + 4)
+            val w = byte(i + 5) * 256 + byte(i + 6)
+            return w in 1..720 && w == h
+        }
+        i += length
+    }
+    return false
+}

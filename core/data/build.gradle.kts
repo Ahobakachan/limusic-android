@@ -55,6 +55,7 @@ kotlin {
                 // Add KMP dependencies here
                 // Kotlinx serialization
                 implementation(libs.kotlinx.serialization.json)
+                implementation(libs.okio)
 
                 // DataStore
                 implementation(libs.datastore.preferences)
