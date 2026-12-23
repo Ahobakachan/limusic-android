@@ -159,6 +159,7 @@ fun SongFullWidthItems(
     leadingView: @Composable (() -> Unit)? = null,
     // A queue row dynamic shuffle lined up: a sparkle in front of the artist. Queue rows only.
     suggested: Boolean = false,
+    positionLabel: Int? = null,
 ) {
     val contentColor = if (forceDark) Color.White else MaterialTheme.colorScheme.onSurface
     val subtitleColor = if (forceDark) Color(0xC4FFFFFF) else MaterialTheme.colorScheme.onSurfaceVariant
@@ -243,6 +244,17 @@ fun SongFullWidthItems(
                     }
                     Spacer(modifier = Modifier.width(12.dp))
                 }
+            }
+            if (positionLabel != null) {
+                Text(
+                    text = positionLabel.toString(),
+                    color = subtitleColor,
+                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.width(36.dp),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                    maxLines = 1,
+                )
+                Spacer(Modifier.width(8.dp))
             }
             leadingView?.invoke()
             // A track number needs less room than a cover.

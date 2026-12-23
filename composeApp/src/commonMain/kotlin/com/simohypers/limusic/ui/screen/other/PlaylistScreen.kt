@@ -194,6 +194,7 @@ fun PlaylistScreen(
 
     val selection = rememberTrackSelection()
     val rows = remember(tracks) { keyedRows(tracks) }
+    val positions = remember(rows) { rows.mapIndexed { i, row -> row.first to i + 1 }.toMap() }
     // Someone else's playlist folds songs from AI artists away until Show (desktop's D128).
     val folding by viewModel.foldsAi.collectAsStateWithLifecycle()
     val ai = aiFilter()
@@ -476,6 +477,7 @@ fun PlaylistScreen(
                                 SongFullWidthItems(
                                     isPlaying = playingTrack?.videoId == item.videoId && isPlaying,
                                     track = item,
+                                    positionLabel = positions[key],
                                     onMoreClickListener = { onItemMoreClick(it) },
                                     onClickListener = { onPlaylistItemClick(it) },
                                     onAddToQueue = {

@@ -649,6 +649,7 @@ fun LocalPlaylistScreen(
             val content = @Composable { mod: Modifier ->
                 SongFullWidthItems(
                     isPlaying = playingTrack?.videoId == item.videoId && isPlaying,
+                    positionLabel = index + 1,
                     shouldShowDragHandle = changingOrder,
                     // Marks the press as a handle drag for the list's detector, and consumes it so
                     // the row's click doesn't fire. Desktop needs nothing: its drag starts anywhere.
