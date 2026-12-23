@@ -1,3 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="plus_move_position">Переместить на позицию</string>
+    <string name="plus_move_load_all">Загрузить все треки для перемещения</string>
+    <string name="plus_move_saving">Сохранение порядка…</string>
+    <string name="plus_move_position_range">Позиция (1–%1$d)</string>
+    <string name="plus_move_saved">Порядок плейлиста сохранён</string>
+    <string name="plus_move_failed">Перемещение остановлено. Загружаем порядок из YouTube Music. Часть изменений могла сохраниться.</string>
 </resources>

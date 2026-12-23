@@ -5,6 +5,11 @@ import com.simohypers.limusic.ui.component.AiFoldLine
 import com.simohypers.limusic.ui.component.aiFilter
 import com.simohypers.limusic.ui.screen.library.SpotifySourceButton
 import com.simohypers.limusic.ui.theme.rounded
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material3.MaterialTheme
 import org.jetbrains.compose.resources.pluralStringResource
 import com.simohypers.limusic.ui.component.CollectionAuthorLine
@@ -139,6 +144,9 @@ import limusic.composeapp.generated.resources.radio
 import limusic.composeapp.generated.resources.search
 import limusic.composeapp.generated.resources.sort_by
 import limusic.composeapp.generated.resources.unlimited
+import limusic.composeapp.generated.resources.cancel
+import limusic.composeapp.generated.resources.plus_move_position
+import limusic.composeapp.generated.resources.plus_move_position_range
 
 @OptIn(ExperimentalCoroutinesApi::class, ExperimentalMaterial3Api::class, ExperimentalAnimationApi::class)
 @Composable
@@ -168,6 +176,9 @@ fun PlaylistScreen(
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
     val pullToRefreshState = rememberPullToRefreshState()
     val removed by viewModel.removed.collectAsStateWithLifecycle()
+    val movingTracks by viewModel.movingTracks.collectAsStateWithLifecycle()
+    var movePicked by remember(id) { mutableStateOf<List<Track>?>(null) }
+    var movePosition by remember(id) { mutableStateOf("1") }
 
     var showSearchBar by rememberSaveable { mutableStateOf(false) }
     var searchBarHeightPx by remember { mutableStateOf(0) }
@@ -679,6 +690,13 @@ fun PlaylistScreen(
                     total = data.trackCount - removed,
                     loadRest = { viewModel.getFullTracks {} },
                     from = data.title,
+                    moving = movingTracks,
+                    onMove = if (data.owned && !data.isRadio && data.id.removePrefix("VL") != "LM" &&
+                        sortState.sort == PlaylistSort.DEFAULT && !sortState.desc && !sortState.resorting &&
+                        (!showSearchBar || query.isBlank()) && !folding
+                    ) { picked ->
+                        if (!movingTracks) { movePicked = picked; movePosition = "1" }
+                    } else null,
                     onRemove =
                         if (canRemove) {
                             { picked, done ->
@@ -691,6 +709,39 @@ fun PlaylistScreen(
                             null
                         },
                 )
+                movePicked?.let { picked ->
+                    val max = (tracks.size - picked.size + 1).coerceAtLeast(1)
+                    val destination = movePosition.toIntOrNull()
+                    AlertDialog(
+                        onDismissRequest = { movePicked = null },
+                        title = { Text(stringResource(Res.string.plus_move_position)) },
+                        text = {
+                            OutlinedTextField(
+                                value = movePosition,
+                                onValueChange = { movePosition = it.filter(Char::isDigit).take(6) },
+                                label = { Text(stringResource(Res.string.plus_move_position_range, max)) },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            )
+                        },
+                        confirmButton = {
+                            TextButton(
+                                enabled = !movingTracks && destination != null && destination in 1..max,
+                                onClick = {
+                                    val position = destination ?: return@TextButton
+                                    movePicked = null
+                                    viewModel.moveSelectedTracks(picked, position) { success ->
+                                        if (success) {
+                                            selection.exit()
+                                            sharedViewModel.youTubePlaylistsChanged()
+                                        }
+                                    }
+                                },
+                            ) { Text(stringResource(Res.string.plus_move_position)) }
+                        },
+                        dismissButton = { TextButton(onClick = { movePicked = null }) { Text(stringResource(Res.string.cancel)) } },
+                    )
+                }
                 if (itemBottomSheetShow && currentItem != null) {
                     val track = currentItem?.toSongEntity() ?: return@Crossfade
                     NowPlayingBottomSheet(

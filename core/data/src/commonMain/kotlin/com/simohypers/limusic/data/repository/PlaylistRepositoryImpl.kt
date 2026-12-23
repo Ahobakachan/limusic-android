@@ -986,6 +986,13 @@ internal class PlaylistRepositoryImpl(
                 .isSuccess
         }
 
+    override suspend fun movePlaylistOccurrence(playlistId: String, occurrence: String, before: String?): Boolean =
+        withContext(Dispatchers.IO) {
+            youTube.movePlaylistItems(playlistId, listOf(occurrence to before))
+                .onFailure { Logger.w("PlaylistRepositoryImpl", "Playlist move failed: ${it.message}") }
+                .isSuccess
+        }
+
     override suspend fun removePlaylistItems(
         playlistId: String,
         items: List<Pair<String, String>>,

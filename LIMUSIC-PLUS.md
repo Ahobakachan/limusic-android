@@ -25,3 +25,18 @@ API 37 base platforms are distributed as `platforms;android-37.0`. Keep all Grad
 ## Preview APK collection
 
 Run 51030347524 passed Gradle host tests and APK assembly, but artifact collection assumed a fixed `androidApp-debug.apk` filename. Read AGP output metadata instead; require one unfiltered debug APK with the fork's application ID (single or universal), reject split-only/ambiguous/missing files, and verify its signature before publishing. The selector has six fixture tests; actual APK publication still needs a successful CI run. Debug signing remains runner-dependent.
+
+## Android playlist position move
+- Select tracks with long press, then use Move to position. For a partially loaded
+  owned manual playlist, first load all tracks. The position is the group's first
+  row after the move; selected occurrences keep their relative order.
+- Read the account's complete manual order, require all occurrence IDs, and verify
+  the full order after each single YouTube edit. Stop on any mismatch or account
+  switch; after a failed request reload the actual order (some edits might have
+  applied; do not claim rollback). No edits to non-owned, filtered, offline or
+  non-manual playlists. No cross-device custom metadata sync yet.
+- Existing Device Link uses the same server as desktop and already controls
+  playback and handoff, including phone volume keys when controlling a desktop.
+  No volume behavior changes in this stage. Pair using PC Settings > Devices >
+  Link a phone and Android Settings > Integrations > Devices. History/searches
+  are shared only after consent; YouTube playlist order is stored on the account.

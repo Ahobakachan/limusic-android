@@ -41,6 +41,7 @@ import com.simohypers.limusic.viewModel.PlaylistUIState.Error
 import com.simohypers.limusic.viewModel.PlaylistUIState.Loading
 import com.simohypers.limusic.viewModel.PlaylistUIState.Success
 import com.simohypers.limusic.viewModel.base.BaseViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -61,6 +62,8 @@ import kotlinx.coroutines.flow.singleOrNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import limusic.composeapp.generated.resources.plus_move_saved
+import limusic.composeapp.generated.resources.plus_move_failed
 import limusic.composeapp.generated.resources.loading_playlist
 import limusic.composeapp.generated.resources.starting_radio
 import org.jetbrains.compose.resources.getPluralString
@@ -134,6 +137,8 @@ class PlaylistViewModel(
     // read back from the row offline, or one a page failed in, cut the stored playlist short (#76).
     private var listFromYouTube = true
     private var mutationRevision = 0L
+    private val _movingTracks = MutableStateFlow(false)
+    val movingTracks: StateFlow<Boolean> = _movingTracks
 
     // --- sorting (PlaylistSorting.kt, desktop's playlist page) ---
     private val dataStoreManager: DataStoreManager by inject<DataStoreManager>()
@@ -196,7 +201,7 @@ class PlaylistViewModel(
     ) {
         val id = playlistId
         val s = _sortState.value.copy(sort = sort, desc = desc)
-        if (s == _sortState.value || id.isEmpty()) return
+        if (s == _sortState.value || id.isEmpty() || _movingTracks.value) return
         _sortState.value = s
         sortJob?.cancel()
         sortJob =
@@ -350,7 +355,7 @@ class PlaylistViewModel(
     /** Silently reloads header, tracks, and contributor state without clearing the screen. */
     fun refresh() {
         val id = playlistId
-        if (id.isEmpty() || id.isRadioPlaylistId() || _isRefreshing.value) return
+        if (id.isEmpty() || id.isRadioPlaylistId() || _isRefreshing.value || _movingTracks.value) return
         viewModelScope.launch {
             _isRefreshing.value = true
             try {
@@ -916,6 +921,94 @@ class PlaylistViewModel(
         }
     }
 
+    /** Only full, owned, manual playlists can be reordered; never use cached/offline rows. */
+    private fun canMoveTracks(): Boolean =
+        listFromYouTube && uiState.value.data?.owned == true && playlistId != "LM" &&
+            _sortState.value.sort == PlaylistSort.DEFAULT && !_sortState.value.desc &&
+            !_sortState.value.resorting && !_isRefreshing.value &&
+            tracksListState.value == ListState.PAGINATION_EXHAUST && continuation.value.isNullOrEmpty()
+
+    private suspend fun moveAccount() = listOf(
+        dataStoreManager.dataSyncId.first(), dataStoreManager.pageId.first(),
+        dataStoreManager.authUser.first().toString(), dataStoreManager.cookie.first(),
+    )
+
+    private suspend fun readManualPlaylist(id: String, guard: suspend () -> Unit): PlaylistBrowse {
+        guard()
+        val result = playlistRepository.getPlaylistData(id, getString(Res.string.view_count)).firstOrNull()
+        val data = result?.data
+        check(result is Resource.Success && data != null && data.first.owned &&
+            data.first.sortMenu?.selected == PlaylistSort.DEFAULT)
+        val all = data.first.tracks.toMutableList()
+        var token = data.second
+        val seen = mutableSetOf<String>()
+        while (!token.isNullOrEmpty()) {
+            guard()
+            check(seen.add(token))
+            val page = songRepository.getContinueTrack(id, token, fromPlaylist = true).firstOrNull()
+            check(page != null && page.first != null)
+            all.addAll(page.first!!)
+            token = page.second
+        }
+        guard()
+        check(data.first.trackCount <= all.size)
+        check(all.all { !it.setVideoId.isNullOrBlank() } && all.map { it.setVideoId }.toSet().size == all.size)
+        return data.first.copy(tracks = all)
+    }
+
+    /** Explicit final position, preserving the picked rows' existing relative order.
+     * Stop on the first unverified write and reload reality, not an optimistic permutation. */
+    fun moveSelectedTracks(picked: List<Track>, position: Int, onDone: (Boolean) -> Unit) {
+        if (_movingTracks.value || !canMoveTracks()) { onDone(false); return }
+        val id = playlistId
+        val revision = mutationRevision
+        val snapshot = _tracks.value.map { it.setVideoId.orEmpty() }
+        val selected = picked.map { it.setVideoId.orEmpty() }.toSet()
+        val plan = planPlaylistGroupMove(snapshot, selected, position)
+        if (plan == null) { onDone(false); return }
+        _movingTracks.value = true
+        viewModelScope.launch {
+            var success = false
+            var account: List<String>? = null
+            try {
+                val capturedAccount = moveAccount()
+                account = capturedAccount
+                check(capturedAccount.last().isNotBlank())
+                suspend fun guard() {
+                    check(playlistId == id && mutationRevision == revision &&
+                        canMoveTracks() && moveAccount() == capturedAccount)
+                }
+                var actual = readManualPlaylist(id, ::guard)
+                check(actual.tracks.map { it.setVideoId.orEmpty() } == snapshot)
+                val working = snapshot.toMutableList()
+                for ((occurrence, before) in plan.moves) {
+                    guard()
+                    check(playlistRepository.movePlaylistOccurrence(id, occurrence, before))
+                    working.remove(occurrence)
+                    working.add(before?.let { working.indexOf(it).also { i -> check(i >= 0) } } ?: working.size, occurrence)
+                    actual = readManualPlaylist(id, ::guard)
+                    check(actual.tracks.map { it.setVideoId.orEmpty() } == working)
+                }
+                guard()
+                check(working == plan.order)
+                mutationRevision++
+                applyLoadedPlaylist(actual to null, useMenuDefaultSort = true)
+                success = true
+                makeToast(getString(Res.string.plus_move_saved))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (playlistId == id && account != null && moveAccount() == account) {
+                    makeToast(getString(Res.string.plus_move_failed))
+                }
+            } finally {
+                _movingTracks.value = false
+                if (!success && playlistId == id && account != null && moveAccount() == account) refresh()
+                onDone(success)
+            }
+        }
+    }
+
     private val _removed = MutableStateFlow(0)
 
     /** Rows taken out with [removeTracks] this visit, off the header's song count. */
@@ -930,6 +1023,7 @@ class PlaylistViewModel(
         tracks: List<Track>,
         onDone: () -> Unit,
     ) {
+        if (_movingTracks.value) { onDone(); return }
         val id = playlistId
         viewModelScope.launch {
             if (id.removePrefix("VL") == "LM") {

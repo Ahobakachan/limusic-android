@@ -85,6 +85,9 @@ interface PlaylistRepository {
         sort: PlaylistSort,
     ): Boolean
 
+    /** One occurrence move. Caller must verify the account's order before continuing. */
+    suspend fun movePlaylistOccurrence(playlistId: String, occurrence: String, before: String?): Boolean = false
+
     /** Removes (videoId, setVideoId) entries from a playlist you own, in one request. False if it failed. */
     suspend fun removePlaylistItems(
         playlistId: String,

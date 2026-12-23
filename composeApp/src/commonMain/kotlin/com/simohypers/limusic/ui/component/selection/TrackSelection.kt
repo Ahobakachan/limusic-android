@@ -103,6 +103,9 @@ import limusic.composeapp.generated.resources.select_all_count
 import limusic.composeapp.generated.resources.selection_hidden
 import limusic.composeapp.generated.resources.selection_hint
 import limusic.composeapp.generated.resources.selection_pending
+import limusic.composeapp.generated.resources.plus_move_position
+import limusic.composeapp.generated.resources.plus_move_load_all
+import limusic.composeapp.generated.resources.plus_move_saving
 
 // Desktop's track selection (ui/src/lib/selection.ts, TrackSelectionBar.svelte). One list owns it,
 // and a pick is a row of that list rather than a song, so the two copies of a song in a playlist
@@ -224,6 +227,8 @@ fun TrackSelectionBar(
     onRemove: ((tracks: List<Track>, onDone: () -> Unit) -> Unit)? = null,
     // A phone playlist is not offered as a place to add its own songs.
     exceptLocalId: Long? = null,
+    onMove: ((List<Track>) -> Unit)? = null,
+    moving: Boolean = false,
 ) {
     val sharedViewModel: SharedViewModel = koinInject()
     val selectionViewModel: SongSelectionViewModel = koinViewModel()
@@ -235,7 +240,7 @@ fun TrackSelectionBar(
     val pending = if (complete) 0 else missing
     val hidden = selection.count - missing - shown.count { selection.has(it.first) }
     val allSelected = complete && shown.isNotEmpty() && shown.all { selection.has(it.first) }
-    val blocked = removing || selection.selectingAll || pending > 0
+    val blocked = removing || moving || selection.selectingAll || pending > 0
 
     PlatformBackHandler(enabled = selection.active) { selection.exit() }
     // One walk for both reasons, so two never page the list at once.
@@ -404,6 +409,15 @@ fun TrackSelectionBar(
                             }
                         }
                     }
+                }
+            }
+            if (onMove != null && selection.count > 0 && hidden == 0) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp), horizontalArrangement = Arrangement.Center) {
+                    BarButton(
+                        text = stringResource(if (moving) Res.string.plus_move_saving else if (complete) Res.string.plus_move_position else Res.string.plus_move_load_all),
+                        enabled = !blocked,
+                        onClick = { if (complete) onMove(selection.tracks(rows)) else loadRest() },
+                    )
                 }
             }
             AnimatedContent(targetState = pending, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "selectionPending") { n ->
