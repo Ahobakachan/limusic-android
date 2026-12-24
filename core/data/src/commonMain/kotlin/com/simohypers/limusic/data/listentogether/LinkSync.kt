@@ -205,6 +205,7 @@ internal class LinkSync(
                 if (sharing && h.searches) sendSearches(from)
                 if (h.theme) sendTheme(from)
             }
+            "sync_metadata_offer" -> metadata.receiveOffer(from, a)
             "sync_metadata_reply" -> metadata.receive(from, a)
             "sync_metadata_edit_ack" -> metadata.receiveEditAck(from, a)
             "sync_pull" -> if (sharing && heard.value[from]?.history == true) sendPlays(from, a.long("plays_since"))

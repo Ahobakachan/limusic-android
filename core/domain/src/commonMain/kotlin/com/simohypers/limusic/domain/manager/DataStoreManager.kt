@@ -52,6 +52,7 @@ interface DataStoreManager {
     )
 
     /** Private received metadata snapshot, kept in its own datastore. */
+    suspend fun compareMetadataSource(expected: String?, replacement: String): Boolean
     val metadataPendingEdit: Flow<String?>
     suspend fun compareMetadataPendingEdit(expected: String?, replacement: String): Boolean
     val metadataMirror: Flow<String?>

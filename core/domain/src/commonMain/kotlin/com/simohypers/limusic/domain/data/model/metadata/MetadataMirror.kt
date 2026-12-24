@@ -5,6 +5,14 @@ import kotlinx.serialization.json.Json
 import kotlin.io.encoding.Base64
 
 const val METADATA_SOURCE = "plus_metadata_source"
+// null is a fresh installation; "" is an explicit opt-out. Re-discovery is explicit.
+const val METADATA_AUTO_SOURCE = "@auto"
+fun metadataAutoSource(source: String?) = source == null || source == METADATA_AUTO_SOURCE
+fun metadataSelectedSource(source: String?) = !source.isNullOrBlank() && !metadataAutoSource(source)
+/** Only one granted offer may be selected automatically. */
+fun uniqueMetadataOffer(answers: Map<String, Boolean>): String? = answers.filterValues { it }.keys.singleOrNull()
+/** Keep the typed value; otherwise display the newly received baseline. */
+fun rebaseMetadataText(previous: String, typed: String, latest: String): String = if (typed == previous) latest else typed
 const val METADATA_SYNC_STATUS = "plus_metadata_status"
 const val METADATA_REFRESH = "plus_metadata_refresh"
 const val METADATA_CLEAR = "plus_metadata_clear"

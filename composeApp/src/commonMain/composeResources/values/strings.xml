@@ -1334,7 +1334,7 @@
     <string name="plus_move_saved">Playlist order saved</string>
     <string name="plus_move_failed">Move stopped. Reloading the order from YouTube Music. Some moves may have been applied.</string>
     <string name="metadata_sync_title">Track metadata sync</string>
-    <string name="metadata_sync_hint">Choose a connected computer in its device menu and enable metadata sharing on the computer. Edits and covers are copied over TLS; cached data works offline.</string>
+    <string name="metadata_sync_hint">A computer that allows sharing is discovered automatically. Or choose it here. Metadata and covers use a TLS relay; the copy works offline.</string>
     <string name="metadata_sync_source">Receive custom metadata from this device</string>
     <string name="metadata_sync_source_hint">Use this desktop as the source for edits and covers. A completed sync replaces the previous offline copy.</string>
     <string name="metadata_sync_off">Sync off — offline copy retained</string>
@@ -1368,4 +1368,20 @@
     <string name="metadata_edit_denied">Computer denied editing. Enable metadata editing for this phone in device settings.</string>
     <string name="metadata_edit_discard">Clear queued edit</string>
     <string name="metadata_edit_retry">Retry</string>
+    <string name="metadata_sync_discovering">Searching linked computers…</string>
+    <string name="metadata_sync_choose">Several computers allow metadata sync. Choose one below.</string>
+    <string name="metadata_sync_denied">Computer answered: enable metadata sharing for this phone in PC settings.</string>
+    <string name="metadata_sync_no_offer">No computer replied to discovery. Update both apps or select a device manually.</string>
+    <string name="metadata_sync_insecure">Metadata sync requires a secure WSS connection.</string>
+    <string name="metadata_sync_invalid_snapshot">PC sent a metadata copy with an invalid format. Previous copy kept.</string>
+    <string name="metadata_sync_integrity_error">Metadata copy checksum failed. Previous copy kept.</string>
+    <string name="metadata_sync_snapshot_error">PC could not prepare the metadata copy.</string>
+    <string name="metadata_sync_auto">Find computer automatically</string>
+    <string name="metadata_sync_selected">Selected</string>
+    <string name="metadata_sync_choose_device">Metadata source</string>
+    <string name="metadata_sync_cached_other">Offline copy is from a previous source.</string>
+    <string name="metadata_edit_no_source">You can enter text now. Select a computer or discover it before sending.</string>
+    <string name="metadata_edit_pending">A previous edit is queued. Finish or clear it in Devices before sending.</string>
+    <string name="metadata_edit_changed_source">Metadata source changed. Reopen this editor before sending.</string>
+    <string name="metadata_edit_no_baseline">The initial copy is not ready. You can send a new override; existing PC edits will not be overwritten.</string>
 </resources>

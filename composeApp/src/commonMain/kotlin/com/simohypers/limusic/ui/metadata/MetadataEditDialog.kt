@@ -25,33 +25,51 @@ fun MetadataEditDialog(seed: MetadataEditSeed, store: DataStoreManager, onDismis
     val source by store.getString(METADATA_SOURCE).collectAsStateWithLifecycle(initialValue = null)
     val raw by store.metadataPendingEdit.collectAsStateWithLifecycle(initialValue = null)
     val pending = remember(raw) { parsePendingMetadataEdit(raw) }
-    // Hold the exact baseline while editing, even if a new snapshot arrives.
-    val baseline = remember(seed) { mirror }
-    val base = remember(seed) { baseline.tracks[seed.id] }
-    val initial = base ?: seed.original
+    // Capture only a verified snapshot for the selected PC, not an empty CompositionLocal
+    // placeholder. If the first sync finishes while the dialog is open, rebase untouched fields
+    // without replacing anything the user already typed. Freeze subsequent revisions for CAS.
+    val first = remember(seed) { mirror.takeIf { metadataSelectedSource(source) && it.source == source && it.revision.isNotBlank() } }
+    var baseline by remember(seed) { mutableStateOf(first) }
+    var initial by remember(seed) { mutableStateOf(first?.tracks?.get(seed.id) ?: seed.original) }
     var title by remember(seed) { mutableStateOf(initial.title) }
     var artists by remember(seed) { mutableStateOf(initial.artists) }
     var album by remember(seed) { mutableStateOf(initial.album.orEmpty()) }
     var year by remember(seed) { mutableStateOf(initial.year.orEmpty()) }
     var lyrics by remember(seed) { mutableStateOf(initial.lyrics.orEmpty()) }
+    LaunchedEffect(seed, source, mirror.source, mirror.revision) {
+        if (baseline == null && metadataSelectedSource(source) && mirror.source == source && mirror.revision.isNotBlank()) {
+            val latest = mirror.tracks[seed.id] ?: seed.original
+            title = rebaseMetadataText(initial.title, title, latest.title)
+            artists = rebaseMetadataText(initial.artists, artists, latest.artists)
+            album = rebaseMetadataText(initial.album.orEmpty(), album, latest.album.orEmpty())
+            year = rebaseMetadataText(initial.year.orEmpty(), year, latest.year.orEmpty())
+            lyrics = rebaseMetadataText(initial.lyrics.orEmpty(), lyrics, latest.lyrics.orEmpty())
+            initial = latest
+            baseline = mirror
+        }
+    }
+    val base = baseline?.tracks?.get(seed.id)
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
     var selectedCover by remember { mutableStateOf<String?>(null) }
-    val ready = !source.isNullOrBlank() && baseline.source == source && baseline.revision.isNotBlank() &&
+    val ready = metadataSelectedSource(source) && (baseline == null || baseline?.source == source) &&
         (pending == null || pending.status == "applied")
     val scope = rememberCoroutineScope()
-    val baseHash = remember(seed) { baseline.covers[seed.id]?.encodeUtf8()?.sha256()?.hex() }
+    val baseHash = remember(seed, baseline) { baseline?.covers?.get(seed.id)?.encodeUtf8()?.sha256()?.hex() }
     fun queue(mutation: MetadataMutation) {
-        if (!ready || busy || !mutation.valid()) { error = true; return }
+        val target = source
+        if (!ready || busy || target == null || !mutation.valid()) { error = true; return }
         busy = true; error = false
         scope.launch {
             try {
                 val current = store.metadataPendingEdit.firstValue()
                 val old = parsePendingMetadataEdit(current)
-                if (store.getString(METADATA_SOURCE).firstValue() != baseline.source || (old != null && old.status != "applied")) {
+                if (store.getString(METADATA_SOURCE).firstValue() != target || (old != null && old.status != "applied")) {
                     error = true
                 } else {
-                    val edit = PendingMetadataEdit(baseline.source, Random.nextLong().toULong().toString(16) + Random.nextLong().toULong().toString(16), mutation)
+                    // With no baseline, null means "only if PC still has no custom override".
+                    // The PC never treats an unavailable snapshot as permission to overwrite.
+                    val edit = PendingMetadataEdit(target, Random.nextLong().toULong().toString(16) + Random.nextLong().toULong().toString(16), mutation)
                     val encoded = encodePendingMetadataEdit(edit)
                     if (encoded.encodeToByteArray().size <= METADATA_EDIT_MAX_BYTES &&
                         store.compareMetadataPendingEdit(current, encoded)) onDismiss() else error = true
@@ -67,15 +85,30 @@ fun MetadataEditDialog(seed: MetadataEditSeed, store: DataStoreManager, onDismis
         title = { Text(stringResource(Res.string.metadata_edit_title)) },
         text = {
             Column(Modifier.heightIn(max = 470.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(if (ready) Res.string.metadata_edit_hint else Res.string.metadata_edit_not_ready))
-                OutlinedTextField(title, { title = it }, label = { Text(stringResource(Res.string.metadata_edit_track)) }, singleLine = true, enabled = ready && !busy)
-                OutlinedTextField(artists, { artists = it }, label = { Text(stringResource(Res.string.metadata_edit_artists)) }, singleLine = true, enabled = ready && !busy)
-                OutlinedTextField(album, { album = it }, label = { Text(stringResource(Res.string.metadata_edit_album)) }, singleLine = true, enabled = ready && !busy)
-                OutlinedTextField(year, { year = it }, label = { Text(stringResource(Res.string.metadata_edit_year)) }, singleLine = true, enabled = ready && !busy, isError = year.isNotEmpty() && !year.matches(Regex("[0-9]{4}")))
-                OutlinedTextField(lyrics, { lyrics = it }, label = { Text(stringResource(Res.string.metadata_edit_lyrics)) }, minLines = 2, maxLines = 5, enabled = ready && !busy)
+                Text(stringResource(when {
+                    !metadataSelectedSource(source) -> Res.string.metadata_edit_no_source
+                    pending != null && pending?.status != "applied" -> Res.string.metadata_edit_pending
+                    baseline != null && baseline?.source != source -> Res.string.metadata_edit_changed_source
+                    baseline == null -> Res.string.metadata_edit_no_baseline
+                    else -> Res.string.metadata_edit_hint
+                }))
+                if (!ready || baseline == null) {
+                    TextButton(enabled = !busy, onClick = {
+                        scope.launch {
+                            if (!metadataSelectedSource(store.getString(METADATA_SOURCE).firstValue()))
+                                store.putString(METADATA_SOURCE, METADATA_AUTO_SOURCE)
+                            store.putString(METADATA_REFRESH, Random.nextLong().toString())
+                        }
+                    }) { Text(stringResource(Res.string.metadata_sync_refresh)) }
+                }
+                OutlinedTextField(title, { title = it }, label = { Text(stringResource(Res.string.metadata_edit_track)) }, singleLine = true, enabled = !busy)
+                OutlinedTextField(artists, { artists = it }, label = { Text(stringResource(Res.string.metadata_edit_artists)) }, singleLine = true, enabled = !busy)
+                OutlinedTextField(album, { album = it }, label = { Text(stringResource(Res.string.metadata_edit_album)) }, singleLine = true, enabled = !busy)
+                OutlinedTextField(year, { year = it }, label = { Text(stringResource(Res.string.metadata_edit_year)) }, singleLine = true, enabled = !busy, isError = year.isNotEmpty() && !year.matches(Regex("[0-9]{4}")))
+                OutlinedTextField(lyrics, { lyrics = it }, label = { Text(stringResource(Res.string.metadata_edit_lyrics)) }, minLines = 2, maxLines = 5, enabled = !busy)
                 TextButton(enabled = ready && !busy && base != null, onClick = { queue(MetadataMutation("tags",seed.id,base = base)) }) { Text(stringResource(Res.string.metadata_edit_reset)) }
                 HorizontalDivider()
-                TextButton(enabled = ready && !busy, onClick = picker) { Text(stringResource(Res.string.metadata_edit_choose_cover)) }
+                TextButton(enabled = !busy, onClick = picker) { Text(stringResource(Res.string.metadata_edit_choose_cover)) }
                 if (selectedCover != null) {
                     TextButton(enabled = ready && !busy, onClick = { queue(MetadataMutation("artwork",seed.id,baseHash=baseHash,jpeg=selectedCover)) }) { Text(stringResource(Res.string.metadata_edit_send_cover)) }
                 }

@@ -152,6 +152,16 @@ internal class DataStoreManagerImpl(
         }
     }
 
+    override suspend fun compareMetadataSource(expected: String?, replacement: String): Boolean =
+        withContext(Dispatchers.IO) {
+            var changed = false
+            settingsDataStore.edit {
+                val key = stringPreferencesKey(com.simohypers.limusic.domain.data.model.metadata.METADATA_SOURCE)
+                if (it[key] == expected) { it[key] = replacement; changed = true }
+            }
+            changed
+        }
+
     override val metadataPendingEdit: Flow<String?> =
         metadataDataStore.data.map { it[stringPreferencesKey("pending_edit")] }
 

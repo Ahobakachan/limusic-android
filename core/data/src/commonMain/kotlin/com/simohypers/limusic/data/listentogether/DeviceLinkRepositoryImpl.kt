@@ -10,6 +10,7 @@ import com.simohypers.limusic.domain.data.model.listentogether.PairResult
 import com.simohypers.limusic.domain.data.model.listentogether.RoomTrack
 import com.simohypers.limusic.domain.manager.DataStoreManager
 import com.simohypers.limusic.domain.data.model.metadata.METADATA_SOURCE
+import com.simohypers.limusic.domain.data.model.metadata.METADATA_AUTO_SOURCE
 import com.simohypers.limusic.domain.mediaservice.handler.MediaPlayerHandler
 import com.simohypers.limusic.domain.repository.DeviceLinkRepository
 import kotlinx.coroutines.CoroutineScope
@@ -193,6 +194,8 @@ internal class DeviceLinkRepositoryImpl(
         when (val r = session.claim(server, code)) {
             is ClaimResult.Paired -> {
                 dataStore.putString(KEY_LINK, Json.encodeToString(StoredLink.serializer(), StoredLink(r.secret, server)))
+                val oldSource = dataStore.getString(METADATA_SOURCE).first()
+                if (oldSource.isNullOrBlank()) dataStore.compareMetadataSource(oldSource, METADATA_AUTO_SOURCE)
                 session.open(server, r.secret, deviceId(), deviceName())
                 PairResult.Linked
             }

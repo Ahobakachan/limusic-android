@@ -7,7 +7,7 @@
     <string name="plus_move_saved">Порядок плейлиста сохранён</string>
     <string name="plus_move_failed">Перемещение остановлено. Загружаем порядок из YouTube Music. Часть изменений могла сохраниться.</string>
     <string name="metadata_sync_title">Синхронизация метаданных</string>
-    <string name="metadata_sync_hint">Выбери компьютер в меню устройства и разреши обмен на ПК. Правки и обложки передаются через TLS; копия работает офлайн.</string>
+    <string name="metadata_sync_hint">ПК с разрешённым обменом определяется автоматически. Или выберите его здесь. Метаданные и обложки передаются через TLS; копия работает офлайн.</string>
     <string name="metadata_sync_source">Получать метаданные с этого устройства</string>
     <string name="metadata_sync_source_hint">Использовать этот ПК как источник правок и обложек. Завершённая синхронизация заменит предыдущую офлайн-копию.</string>
     <string name="metadata_sync_off">Синхронизация выключена — копия сохранена</string>
@@ -41,4 +41,20 @@
     <string name="metadata_edit_denied">ПК запретил запись. Разрешите редактирование метаданных для телефона в настройках устройств.</string>
     <string name="metadata_edit_discard">Очистить очередь</string>
     <string name="metadata_edit_retry">Повторить</string>
+    <string name="metadata_sync_discovering">Поиск связанных компьютеров…</string>
+    <string name="metadata_sync_choose">Несколько компьютеров разрешили обмен. Выберите один.</string>
+    <string name="metadata_sync_denied">ПК ответил: включите обмен метаданными для этого телефона в настройках ПК.</string>
+    <string name="metadata_sync_no_offer">ПК не ответил на поиск. Обновите оба приложения или выберите устройство вручную.</string>
+    <string name="metadata_sync_insecure">Для обмена метаданными требуется защищённое WSS-соединение.</string>
+    <string name="metadata_sync_invalid_snapshot">ПК прислал копию неверного формата. Прежняя копия сохранена.</string>
+    <string name="metadata_sync_integrity_error">Не совпала контрольная сумма копии. Прежняя копия сохранена.</string>
+    <string name="metadata_sync_snapshot_error">ПК не смог подготовить копию метаданных.</string>
+    <string name="metadata_sync_auto">Найти компьютер автоматически</string>
+    <string name="metadata_sync_selected">Выбран</string>
+    <string name="metadata_sync_choose_device">Источник метаданных</string>
+    <string name="metadata_sync_cached_other">Офлайн-копия от предыдущего источника.</string>
+    <string name="metadata_edit_no_source">Можно вводить текст. Для отправки выберите компьютер или найдите его автоматически.</string>
+    <string name="metadata_edit_pending">Предыдущая правка в очереди. Завершите или очистите её в разделе «Устройства».</string>
+    <string name="metadata_edit_changed_source">Источник изменился. Перед отправкой откройте редактор заново.</string>
+    <string name="metadata_edit_no_baseline">Копия ещё не получена. Можно отправить новую правку; существующие правки на ПК не будут перезаписаны.</string>
 </resources>

@@ -17,4 +17,24 @@ class MetadataMirrorTest {
         assertNull(parseMetadataSnapshot(raw.replace("2024", "bad")))
         assertNull(parseMetadataSnapshot(raw.replace("\"artwork\":[]", "\"artwork\":[{\"id\":\"dQw4w9WgXcQ\",\"jpeg\":\"PHN2Zz4=\"}]")))
     }
+
+    @Test
+    fun discoverOnlyOneConsentingComputer() {
+        kotlin.test.assertTrue(metadataAutoSource(null))
+        kotlin.test.assertTrue(metadataAutoSource(METADATA_AUTO_SOURCE))
+        kotlin.test.assertFalse(metadataAutoSource(""))
+        kotlin.test.assertFalse(metadataSelectedSource(METADATA_AUTO_SOURCE))
+        kotlin.test.assertTrue(metadataSelectedSource("pc-1"))
+        kotlin.test.assertNull(uniqueMetadataOffer(emptyMap()))
+        kotlin.test.assertNull(uniqueMetadataOffer(mapOf("pc-1" to false)))
+        kotlin.test.assertEquals("pc-2", uniqueMetadataOffer(mapOf("pc-1" to false, "pc-2" to true)))
+        kotlin.test.assertNull(uniqueMetadataOffer(mapOf("pc-1" to true, "pc-2" to true)))
+    }
+
+    @Test
+    fun firstSnapshotMustNotClobberDraftText() {
+        kotlin.test.assertEquals("PC title", rebaseMetadataText("Original", "Original", "PC title"))
+        kotlin.test.assertEquals("My draft", rebaseMetadataText("Original", "My draft", "PC title"))
+        kotlin.test.assertEquals("", rebaseMetadataText("Album", "", "PC album"))
+    }
 }

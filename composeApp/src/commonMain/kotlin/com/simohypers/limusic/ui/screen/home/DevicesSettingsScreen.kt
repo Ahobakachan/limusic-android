@@ -1,5 +1,21 @@
 package com.simohypers.limusic.ui.screen.home
 
+import androidx.compose.material3.RadioButton
+import androidx.compose.foundation.selection.selectable
+import com.simohypers.limusic.domain.data.model.metadata.METADATA_AUTO_SOURCE
+import limusic.composeapp.generated.resources.metadata_sync_discovering
+import limusic.composeapp.generated.resources.metadata_sync_choose
+import limusic.composeapp.generated.resources.metadata_sync_denied
+import limusic.composeapp.generated.resources.metadata_sync_no_offer
+import limusic.composeapp.generated.resources.metadata_sync_insecure
+import limusic.composeapp.generated.resources.metadata_sync_invalid_snapshot
+import limusic.composeapp.generated.resources.metadata_sync_integrity_error
+import limusic.composeapp.generated.resources.metadata_sync_snapshot_error
+import limusic.composeapp.generated.resources.metadata_sync_auto
+import limusic.composeapp.generated.resources.metadata_sync_selected
+import limusic.composeapp.generated.resources.metadata_sync_choose_device
+import limusic.composeapp.generated.resources.metadata_sync_cached_other
+
 import com.simohypers.limusic.domain.data.model.metadata.parsePendingMetadataEdit
 import com.simohypers.limusic.domain.data.model.metadata.encodePendingMetadataEdit
 import limusic.composeapp.generated.resources.metadata_edit_queued
@@ -201,23 +217,59 @@ fun DevicesSettingsScreen(
             SettingLabel(stringResource(Res.string.metadata_sync_title))
             Text(stringResource(Res.string.metadata_sync_hint), style = typo().bodySmall)
             Text(stringResource(when {
-                metadataSource.isNullOrBlank() -> Res.string.metadata_sync_off
+                !link.paired || metadataSource == "" -> Res.string.metadata_sync_off
                 link.connection != LinkConnection.Connected -> Res.string.metadata_sync_waiting
                 else -> when (metadataStatus) {
                     "ready" -> Res.string.metadata_sync_ready
                     "syncing" -> Res.string.metadata_sync_running
+                    "discovering" -> Res.string.metadata_sync_discovering
+                    "choose" -> Res.string.metadata_sync_choose
+                    "denied" -> Res.string.metadata_sync_denied
+                    "no_offer" -> Res.string.metadata_sync_no_offer
+                    "insecure" -> Res.string.metadata_sync_insecure
+                    "invalid_snapshot" -> Res.string.metadata_sync_invalid_snapshot
+                    "integrity_error" -> Res.string.metadata_sync_integrity_error
+                    "snapshot_error" -> Res.string.metadata_sync_snapshot_error
                     "too_large" -> Res.string.metadata_sync_too_large
                     "unavailable" -> Res.string.metadata_sync_unavailable
                     "error" -> Res.string.metadata_sync_error
                     else -> Res.string.metadata_sync_waiting
                 }
             }), style = typo().bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (link.paired && link.devices.isNotEmpty()) {
+                Text(stringResource(Res.string.metadata_sync_choose_device), style = typo().labelMedium)
+                link.devices.forEach { device ->
+                    val selected = metadataSource == device.id
+                    Row(
+                        Modifier.fillMaxWidth().clip(rounded(12.dp)).selectable(
+                            selected = selected, role = Role.RadioButton, onClick = {
+                                scope.launch { store.putString(METADATA_SOURCE, device.id)
+                                    store.putString(METADATA_REFRESH, Random.nextLong().toString()) }
+                            }
+                        ).padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = selected, onClick = null)
+                        Spacer(Modifier.width(10.dp))
+                        Text(device.name, Modifier.weight(1f), style = typo().bodyMedium)
+                        if (selected) Text(stringResource(Res.string.metadata_sync_selected), style = typo().bodySmall)
+                    }
+                }
+                TextButton(onClick = {
+                    scope.launch {
+                        store.putString(METADATA_SOURCE, METADATA_AUTO_SOURCE)
+                        store.putString(METADATA_REFRESH, Random.nextLong().toString())
+                    }
+                }) { Text(stringResource(Res.string.metadata_sync_auto)) }
+            }
             Text(stringResource(Res.string.metadata_sync_counts, mirror.tracks.size, mirror.covers.size), style = typo().bodySmall)
+            if (mirror.source.isNotEmpty() && mirror.source != metadataSource)
+                Text(stringResource(Res.string.metadata_sync_cached_other), style = typo().bodySmall)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(enabled = !metadataSource.isNullOrBlank(), onClick = {
+                TextButton(enabled = link.paired && metadataSource != "", onClick = {
                     scope.launch { store.putString(METADATA_REFRESH, Random.nextLong().toString()) }
                 }) { Text(stringResource(Res.string.metadata_sync_refresh)) }
-                TextButton(enabled = mirror.tracks.isNotEmpty() || mirror.covers.isNotEmpty(), onClick = {
+                TextButton(enabled = metadataSource != "" || mirror.revision.isNotBlank(), onClick = {
                     scope.launch {
                         store.putString(METADATA_SOURCE, "")
                         store.putString(METADATA_REFRESH, Random.nextLong().toString())

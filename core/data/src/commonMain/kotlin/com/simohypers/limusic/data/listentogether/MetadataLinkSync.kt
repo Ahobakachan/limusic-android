@@ -48,7 +48,11 @@ internal class MetadataLinkSync(
     private var uploadAt = 0L
     private val lock = Mutex()
     private var transfer: Transfer? = null
-    private var lastSource = ""
+    private data class Discovery(val request: String, val peers: Set<String>, val deadline: Long,
+        val answers: MutableMap<String, Boolean> = mutableMapOf())
+    private var discovery: Discovery? = null
+    private var discoverAt = 0L
+    private var lastSource: String? = null
     private var lastRefresh = ""
     private var nextAt = 0L
     private var lastStatus = ""
@@ -86,17 +90,25 @@ internal class MetadataLinkSync(
             cachedRaw = null
             cachedMirror = null
         }
-        val source = store.getString(METADATA_SOURCE).first().orEmpty()
+        val source = store.getString(METADATA_SOURCE).first()
         val refresh = store.getString(METADATA_REFRESH).first().orEmpty()
         if (source != lastSource || refresh != lastRefresh) {
             transfer = null
             upload = null
             uploadAt = 0
+            discovery = null
+            discoverAt = 0
             nextAt = 0
             lastSource = source
             lastRefresh = refresh
         }
-        if (source.isBlank()) { transfer = null; upload = null; status("off"); return }
+        if (metadataAutoSource(source)) {
+            transfer = null; upload = null
+            discover(source)
+            return
+        }
+        if (source.isNullOrBlank()) { transfer = null; upload = null; discovery = null; status("off"); return }
+        if (!session.metadataSecureRelay()) { transfer = null; upload = null; status("insecure"); return }
         if (!online(source)) { transfer = null; upload = null; uploadAt = 0; nextAt = 0; status("waiting"); return }
         if (sendPending(source)) return
         val t = transfer
@@ -120,6 +132,48 @@ internal class MetadataLinkSync(
         status("syncing")
         send(fresh)
     }
+    private suspend fun discover(source: String?) {
+        val link = session.state.value
+        if (!session.metadataSecureRelay()) { discovery = null; status("insecure"); return }
+        val peers = if (link.connection == LinkConnection.CONNECTED)
+            link.users.filter { it.userId != link.selfId && it.isConnected }.map { it.userId }.toSet()
+        else emptySet()
+        if (peers.isEmpty()) { discovery = null; discoverAt = 0; status("waiting"); return }
+        val active = discovery
+        if (active != null) {
+            if (active.peers != peers) { discovery = null; discoverAt = 0; return }
+            if (now() < active.deadline && active.answers.size < peers.size) return
+            // Do not guess if two computers have granted access, or change an explicit selection.
+            val unique = uniqueMetadataOffer(active.answers)
+            val allowedCount = active.answers.values.count { it }
+            discovery = null
+            discoverAt = now() + 10_000
+            when {
+                unique != null -> {
+                    if (store.compareMetadataSource(source, unique)) { nextAt = 0; status("syncing") }
+                }
+                allowedCount > 1 -> status("choose")
+                active.answers.isNotEmpty() -> status("denied")
+                else -> status("no_offer")
+            }
+            return
+        }
+        if (now() < discoverAt) return
+        val request = Random.nextLong().toULong().toString(16) + now().toString(16)
+        discovery = Discovery(request, peers, now() + 5_000)
+        status("discovering")
+        for (peer in peers) session.sync(peer, buildJsonObject {
+            put("kind", "sync_metadata_probe"); put("v", 1); put("request", request)
+        })
+    }
+
+    suspend fun receiveOffer(from: String, a: JsonObject) = lock.withLock {
+        val active = discovery ?: return@withLock
+        if (!metadataAutoSource(store.getString(METADATA_SOURCE).first()) ||
+            !online(from) || from !in active.peers || a.str("request") != active.request || a.long("v") != 1L) return@withLock
+        active.answers[from] = a.bool("read")
+    }
+
     private suspend fun sendPending(source: String): Boolean {
         val raw = store.metadataPendingEdit.first()
         var u = upload
@@ -185,7 +239,12 @@ internal class MetadataLinkSync(
         val error = a.str("error")
         if (error != null) {
             transfer = null; nextAt = now() + 60_000
-            status(if (error == "too_large") "too_large" else "unavailable")
+            status(when (error) {
+                "too_large" -> "too_large"
+                "snapshot_error" -> "snapshot_error"
+                "denied" -> "denied"
+                else -> "unavailable"
+            })
             return@withLock
         }
         val revision = a.str("revision").orEmpty()
@@ -215,9 +274,9 @@ internal class MetadataLinkSync(
         val bytes = ByteArray(t.size)
         var offset = 0
         for (part in t.chunks) { part.copyInto(bytes, offset); offset += part.size }
-        if (bytes.toByteString().sha256().hex() != revision) { status("error"); return@withLock }
+        if (bytes.toByteString().sha256().hex() != revision) { status("integrity_error"); return@withLock }
         val snapshot = parseMetadataSnapshot(bytes.decodeToString(throwOnInvalidSequence = true))
-        if (snapshot == null) { status("error"); return@withLock }
+        if (snapshot == null) { status("invalid_snapshot"); return@withLock }
         // Check the opt-in again immediately before publishing the local copy.
         if (store.getString(METADATA_SOURCE).first() != from ||
             store.getString(METADATA_REFRESH).first().orEmpty() != lastRefresh) return@withLock
