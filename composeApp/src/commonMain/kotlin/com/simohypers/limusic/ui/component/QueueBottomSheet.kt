@@ -564,7 +564,7 @@ private data class QueueEntry(
 /** The song playing: cover, title and artist, then add to playlist (when given), like and its menu. */
 @Composable
 internal fun SongHeader(
-    thumbnail: String?,
+    thumbnail: Any?,
     title: String,
     artist: String,
     liked: Boolean,

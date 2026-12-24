@@ -1,5 +1,6 @@
 package com.simohypers.limusic.ui.screen.player.content
 
+import com.simohypers.limusic.ui.metadata.coverData
 import com.simohypers.limusic.ui.screen.player.content.immersive.CoverLyricLine
 import com.simohypers.limusic.ui.theme.rounded
 import androidx.compose.animation.expandVertically
@@ -425,7 +426,7 @@ private fun CoverPager(
             CurrentArtwork(state, actions)
         } else {
             val url = state.artworkQueue.getOrNull(page)?.thumbnails?.maxByOrNull { it.width * it.height }?.url
-            ArtworkImage(url = url, modifier = Modifier.fillMaxSize())
+            ArtworkImage(model = state.coverModel(url, page), modifier = Modifier.fillMaxSize())
         }
     }
 }
@@ -513,7 +514,7 @@ private fun NowPlayingSongHeader(
     actions: NowPlayingContentActions,
 ) {
     SongHeader(
-        thumbnail = state.screenData.thumbnailURL,
+        thumbnail = state.coverModel(),
         title = state.screenData.nowPlayingTitle,
         artist = state.screenData.artistName,
         liked = state.controllerState.isLiked,
@@ -546,7 +547,7 @@ internal fun PagerFrostedCover(
     for (page in listOf(below, below + 1)) {
         key(page) {
             // A queue without covers (nothing to page through) still has the song playing.
-            val url = state.pageCover(page) ?: state.screenData.thumbnailURL.takeIf { page == state.currentOrderIndex }
+            val url = state.pageCover(page)
             FrostLayer(url, Modifier.graphicsLayer { alpha = if (page == below) 1f else pager.slidPast(below) }, preBlurred = preBlurred)
         }
     }
@@ -559,7 +560,7 @@ internal fun PagerFrostedCover(
  */
 @Composable
 internal fun FrostedCover(
-    thumbnail: String?,
+    thumbnail: Any?,
     wash: Color,
     washFrom: Float = 0.5f,
     washTo: Float = 0.75f,
@@ -574,7 +575,7 @@ internal fun FrostedCover(
 /** One cover, blurred to fill its box; with [preBlurred], blurred once and drawn as a bitmap (PagerFrostedCover). */
 @Composable
 private fun FrostLayer(
-    thumbnail: String?,
+    thumbnail: Any?,
     modifier: Modifier = Modifier,
     preBlurred: Boolean = false,
 ) {
@@ -582,8 +583,7 @@ private fun FrostLayer(
     val request =
         ImageRequest
             .Builder(LocalPlatformContext.current)
-            .data(url)
-            .diskCachePolicy(CachePolicy.ENABLED)
+            .coverData(url)
             // Blurred this hard, a small decode looks the same and spares a full-screen bitmap.
             .size(FROST_DECODE_PX)
             .build()
@@ -593,7 +593,7 @@ private fun FrostLayer(
             contentDescription = null,
             contentScale = ContentScale.Crop,
             onError = {
-                val fallback = url?.replace("maxresdefault", "hqdefault")
+                val fallback = (url as? String)?.replace("maxresdefault", "hqdefault")
                 if (fallback != null && fallback != url) url = fallback
             },
             modifier = coverModifier,
@@ -685,6 +685,7 @@ private fun CurrentArtwork(
     val showVideo = state.screenData.isVideo && state.shouldShowVideo
     // maxresdefault only exists for HD videos; hqdefault always does.
     var artworkUrl by remember(state.screenData.thumbnailURL) { mutableStateOf(state.screenData.thumbnailURL) }
+    val artworkModel = state.coverModel(artworkUrl)
     Box(
         Modifier.fillMaxSize().doubleTapToLike(
             state.controllerState.isLiked,
@@ -698,13 +699,11 @@ private fun CurrentArtwork(
                 model =
                     ImageRequest
                         .Builder(LocalPlatformContext.current)
-                        .data(artworkUrl)
-                        .diskCachePolicy(CachePolicy.ENABLED)
+                        .coverData(artworkModel)
                         // A fixed memory key, used as the placeholder too: when a queue reorder
                         // (shuffle) rebuilds the pager page, the cover redraws from memory at once
                         // instead of flashing the placeholder.
-                        .memoryCacheKey(artworkUrl + "BIGGER")
-                        .placeholderMemoryCacheKey(artworkUrl + "BIGGER")
+                        .apply { if (artworkModel is String) { memoryCacheKey(artworkModel + "BIGGER"); placeholderMemoryCacheKey(artworkModel + "BIGGER") } }
                         .crossfade(400)
                         .build(),
                 contentDescription = null,
@@ -753,18 +752,15 @@ private fun CurrentArtwork(
 
 @Composable
 private fun ArtworkImage(
-    url: String?,
+    model: Any?,
     modifier: Modifier = Modifier,
 ) {
     AsyncImage(
         model =
             ImageRequest
                 .Builder(LocalPlatformContext.current)
-                .data(url)
-                .diskCachePolicy(CachePolicy.ENABLED)
-                .diskCacheKey(url)
-                .memoryCacheKey(url)
-                .placeholderMemoryCacheKey(url)
+                .coverData(model)
+                .apply { if (model is String) { memoryCacheKey(model); placeholderMemoryCacheKey(model) } }
                 .build(),
         contentDescription = null,
         contentScale = ContentScale.Crop,
@@ -843,8 +839,7 @@ internal fun CoverThumb(
         model =
             ImageRequest
                 .Builder(LocalPlatformContext.current)
-                .data(url)
-                .diskCachePolicy(CachePolicy.ENABLED)
+                .coverData(state.coverModel(url))
                 // Full size, not the thumbnail's: the lyrics and song share cards draw this bitmap.
                 .size(Size.ORIGINAL)
                 .crossfade(400)

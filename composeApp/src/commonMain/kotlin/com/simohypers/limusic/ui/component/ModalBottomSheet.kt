@@ -1,5 +1,11 @@
 package com.simohypers.limusic.ui.component
 
+import com.simohypers.limusic.domain.data.model.metadata.displayCredits
+import com.simohypers.limusic.domain.data.model.metadata.displayArtists
+import com.simohypers.limusic.ui.metadata.LocalMetadataMirror
+import com.simohypers.limusic.ui.metadata.mirrorCover
+import com.simohypers.limusic.ui.metadata.coverData
+import com.simohypers.limusic.ui.metadata.MetadataArtistPicker
 import com.simohypers.limusic.ui.metadata.MetadataEditDialog
 import com.simohypers.limusic.ui.metadata.MetadataEditSeed
 import com.simohypers.limusic.domain.data.model.metadata.MirrorTrack
@@ -626,6 +632,7 @@ private fun NowPlayingBottomSheetContent(
         }
 
     var metadataEdit by remember { mutableStateOf<MetadataEditSeed?>(null) }
+    var metadataArtistSearch by remember { mutableStateOf<String?>(null) }
     var addToAPlaylist by remember { mutableStateOf(false) }
     var sleepTimer by remember { mutableStateOf(false) }
     var isBottomSheetVisible by rememberSaveable { mutableStateOf(false) }
@@ -721,14 +728,15 @@ private fun NowPlayingBottomSheetContent(
                     ) {}
                     Spacer(modifier = Modifier.height(10.dp))
                     val song = uiState.songUIState
+                    val custom = LocalMetadataMirror.current.tracks[song.videoId]
                     val colors = rememberSurfaceDarkColors()
                     SongMenuHeader(
-                        thumbnail = song.thumbnails,
-                        title = song.title,
+                        thumbnail = mirrorCover(song.videoId, song.thumbnails),
+                        title = custom?.title ?: song.title,
                         subtitle =
                             listOfNotNull(
-                                song.listArtists.toListName().connectArtists().takeIf { it.isNotBlank() },
-                                song.album?.name?.takeIf { it.isNotBlank() },
+                                (custom?.displayArtists() ?: song.listArtists.toListName().connectArtists()).takeIf { it.isNotBlank() },
+                                (custom?.album ?: song.album?.name)?.takeIf { it.isNotBlank() },
                             ).joinToString(" • "),
                         liked = song.liked,
                         onLike = { viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.ToggleLike) },
@@ -803,7 +811,8 @@ private fun NowPlayingBottomSheetContent(
                     }
                     // One linked artist opens straight away; with several the row opens in place and
                     // lists them under it.
-                    val linkedArtists = song.listArtists.filter { !it.id.isNullOrBlank() }
+                    val linkedArtists = custom?.displayCredits() ?: song.listArtists.filter { it.name.isNotBlank() }
+                        .map { MirrorCredit(it.name, it.id?.takeIf { id -> id.isNotBlank() }) }
                     val goToArtist = { id: String ->
                         hideModalBottomSheet()
                         onNavigateToOtherScreen()
@@ -815,7 +824,7 @@ private fun NowPlayingBottomSheetContent(
                         ActionButton(
                             icon = LimusicIcons.PeopleAlt,
                             text = Res.string.go_to_artist,
-                            subtitle = linkedArtists.toListName().connectArtists(),
+                            subtitle = linkedArtists.joinToString(" & ") { it.text },
                             trailing =
                                 if (linkedArtists.size > 1) {
                                     {
@@ -830,8 +839,9 @@ private fun NowPlayingBottomSheetContent(
                                     null
                                 },
                         ) {
-                            val only = linkedArtists.singleOrNull()?.id
-                            if (only != null) goToArtist(only) else artistsOpen = !artistsOpen
+                            val only = linkedArtists.singleOrNull()
+                            if (only == null) artistsOpen = !artistsOpen
+                            else only.id?.let(goToArtist) ?: run { metadataArtistSearch = only.text }
                         }
                         AnimatedVisibility(artistsOpen) {
                             val photos by produceState(emptyMap<String, String?>(), linkedArtists) {
@@ -839,7 +849,7 @@ private fun NowPlayingBottomSheetContent(
                             }
                             Column {
                                 linkedArtists.forEach { a ->
-                                    ArtistPickRow(a.name, photos[a.id]) { a.id?.let(goToArtist) }
+                                    ArtistPickRow(a.text, photos[a.id]) { a.id?.let(goToArtist) ?: run { metadataArtistSearch = a.text } }
                                 }
                             }
                         }
@@ -984,12 +994,22 @@ private fun NowPlayingBottomSheetContent(
         }
     }
     metadataEdit?.let { MetadataEditDialog(it, dataStoreManager) { metadataEdit = null } }
+    metadataArtistSearch?.let { query ->
+        MetadataArtistPicker(query, onDismiss = { metadataArtistSearch = null }) { selected ->
+            metadataArtistSearch = null
+            selected.id?.let { channelId ->
+                hideModalBottomSheet()
+                onNavigateToOtherScreen()
+                navController.navigate(ArtistDestination(channelId = channelId))
+            }
+        }
+    }
 }
 
 /** The song at the top of its menu, with Like as a heart at the right instead of a row. */
 @Composable
 private fun SongMenuHeader(
-    thumbnail: String?,
+    thumbnail: Any?,
     title: String,
     subtitle: String,
     // Null: no heart (a collection's download sheet).
@@ -1007,9 +1027,7 @@ private fun SongMenuHeader(
             model =
                 ImageRequest
                     .Builder(LocalPlatformContext.current)
-                    .data(thumbnail)
-                    .diskCachePolicy(CachePolicy.ENABLED)
-                    .diskCacheKey(thumbnail)
+                    .coverData(thumbnail)
                     .crossfade(550)
                     .build(),
             placeholder = rememberHolderPainter(),

@@ -2,6 +2,7 @@
 
 package com.simohypers.limusic.ui.screen.player.content
 
+import com.simohypers.limusic.ui.metadata.coverData
 import com.simohypers.limusic.ui.theme.rounded
 import androidx.compose.animation.Animatable
 import androidx.compose.animation.AnimatedVisibility
@@ -548,8 +549,7 @@ fun NowPlayingContentSpotify(
                                             model =
                                                 ImageRequest
                                                     .Builder(LocalPlatformContext.current)
-                                                    .data(artworkUrl)
-                                                    .diskCachePolicy(CachePolicy.ENABLED)
+                                                    .coverData(state.coverModel(artworkUrl))
                                                     .crossfade(550)
                                                     .build(),
                                             contentDescription = "",
@@ -771,9 +771,7 @@ fun NowPlayingContentSpotify(
                                             model =
                                                 ImageRequest
                                                     .Builder(LocalPlatformContext.current)
-                                                    .data(staticThumb)
-                                                    .diskCachePolicy(CachePolicy.ENABLED)
-                                                    .diskCacheKey(staticThumb)
+                                                    .coverData(state.coverModel(staticThumb, page))
                                                     .crossfade(300)
                                                     .build(),
                                             contentDescription = pageTrack.title,
@@ -1732,8 +1730,7 @@ internal fun NowPlayingTrackInfoRow(
                 model =
                     ImageRequest
                         .Builder(LocalPlatformContext.current)
-                        .data(state.screenData.thumbnailURL)
-                        .diskCachePolicy(CachePolicy.ENABLED)
+                        .coverData(state.coverModel())
                         .crossfade(true)
                         .build(),
                 placeholder = rememberHolderPainter(),

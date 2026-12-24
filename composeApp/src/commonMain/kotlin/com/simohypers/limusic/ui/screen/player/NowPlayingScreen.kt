@@ -2,6 +2,9 @@
 
 package com.simohypers.limusic.ui.screen.player
 
+import com.simohypers.limusic.domain.data.model.metadata.displayArtists
+import com.simohypers.limusic.domain.data.model.metadata.displayCredits
+import com.simohypers.limusic.ui.metadata.MetadataArtistPicker
 import com.simohypers.limusic.domain.utils.Ai
 import com.simohypers.limusic.ui.component.aiFilter
 import androidx.compose.animation.Animatable
@@ -340,9 +343,10 @@ fun NowPlayingScreenContent(
     }
     // ⚠️ Use track.videoId (already prefix-stripped at MediaServiceHandlerImpl.kt:386).
     // Do NOT use mediaItem.mediaId — it carries the "Video" prefix for video items.
-    val nowPlayingVideoId: String? = nowPlayingState?.track?.videoId
+    val nowPlayingVideoId: String? = nowPlayingState?.track?.videoId ?: nowPlayingState?.songEntity?.videoId
     val mirrorTracks = com.simohypers.limusic.ui.metadata.LocalMetadataMirror.current.tracks
     val mirrored = nowPlayingVideoId?.let { mirrorTracks[it] }
+    var unlinkedArtistQuery by remember { mutableStateOf<String?>(null) }
     // currentOrderIndex() is a plain getter over the player, NOT Compose state, so it is read
     // inside this remember block, keyed on what can move it: the queue, the track now playing, and
     // the handler's own index. The index key is for a queue holding one song twice: moving from one
@@ -730,7 +734,8 @@ fun NowPlayingScreenContent(
     val isShort = getScreenSizeInfo().hDP < SHORT_WINDOW_DP * LocalDensity.current.fontScale
     val state =
         NowPlayingContentState(
-            screenData = mirrored?.let { screenDataState.copy(nowPlayingTitle = it.title, artistName = it.artists) } ?: screenDataState,
+            screenData = mirrored?.let { screenDataState.copy(nowPlayingTitle = it.title, artistName = it.displayArtists()) } ?: screenDataState,
+            playingVideoId = nowPlayingVideoId,
             controllerState = controllerState,
             timelineState = timelineState,
             timelineFlow = sharedViewModel.timeline,
@@ -788,17 +793,15 @@ fun NowPlayingScreenContent(
             },
             onNavigateToArtist = {
                 val song = sharedViewModel.nowPlayingState.value?.songEntity
-                (
-                    if (mirrored != null) mirrored.artistCredits?.firstNotNullOfOrNull { it.id } ?: mirrored.artistId
+                val channelId =
+                    if (mirrored != null) mirrored.displayCredits().firstNotNullOfOrNull { it.id }
                     else song?.artistId?.firstOrNull()?.takeIf { it.isNotEmpty() }
                         ?: screenDataState.songInfoData?.authorId
-                )?.let { channelId ->
+                if (channelId != null) {
                     onDismiss()
-                    navController.navigate(
-                        ArtistDestination(
-                            channelId = channelId,
-                        ),
-                    )
+                    navController.navigate(ArtistDestination(channelId = channelId))
+                } else {
+                    unlinkedArtistQuery = mirrored?.displayCredits()?.firstOrNull()?.text?.takeIf { it.isNotBlank() }
                 }
             },
             onNavigateToAlbum = {
@@ -848,6 +851,16 @@ fun NowPlayingScreenContent(
                 navController.navigate(LyricsSourcesDestination)
             },
         )
+
+    unlinkedArtistQuery?.let { query ->
+        MetadataArtistPicker(query, onDismiss = { unlinkedArtistQuery = null }) { credit ->
+            unlinkedArtistQuery = null
+            credit.id?.let { channelId ->
+                onDismiss()
+                navController.navigate(ArtistDestination(channelId = channelId))
+            }
+        }
+    }
 
     // Below `state`/`actions`: the page is Classic's Lyrics view, which takes the same contract.
     if (showFullscreenLyrics) {

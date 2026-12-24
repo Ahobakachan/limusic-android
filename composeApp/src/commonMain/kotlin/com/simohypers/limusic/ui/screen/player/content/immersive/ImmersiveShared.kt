@@ -1,5 +1,7 @@
 package com.simohypers.limusic.ui.screen.player.content.immersive
 
+import com.simohypers.limusic.ui.screen.player.content.coverModel
+import com.simohypers.limusic.ui.metadata.coverData
 import com.simohypers.limusic.ui.component.AiBadge
 import com.simohypers.limusic.ui.theme.rounded
 import androidx.compose.animation.Crossfade
@@ -397,9 +399,7 @@ internal fun ImmersiveCompactHeader(
             model =
                 ImageRequest
                     .Builder(LocalPlatformContext.current)
-                    .data(state.screenData.thumbnailURL)
-                    .diskCachePolicy(CachePolicy.ENABLED)
-                    .diskCacheKey(state.screenData.thumbnailURL)
+                    .coverData(state.coverModel())
                     .crossfade(300)
                     .build(),
             placeholder = rememberHolderPainter(),

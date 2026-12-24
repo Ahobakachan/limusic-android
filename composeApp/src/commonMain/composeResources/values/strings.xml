@@ -1384,4 +1384,13 @@
     <string name="metadata_edit_pending">A previous edit is queued. Finish or clear it in Devices before sending.</string>
     <string name="metadata_edit_changed_source">Metadata source changed. Reopen this editor before sending.</string>
     <string name="metadata_edit_no_baseline">The initial copy is not ready. You can send a new override; existing PC edits will not be overwritten.</string>
+    <string name="metadata_edit_artist_number">Artist %1$d</string>
+    <string name="metadata_edit_artist_bound">Linked to YT Music</string>
+    <string name="metadata_edit_artist_unbound">Name only</string>
+    <string name="metadata_edit_artist_find">Find in YT Music</string>
+    <string name="metadata_edit_artist_unlink">Unlink</string>
+    <string name="metadata_edit_artist_remove">Remove</string>
+    <string name="metadata_edit_artist_add">Add artist</string>
+    <string name="metadata_edit_artist_error">Could not search YT Music.</string>
+    <string name="metadata_edit_artist_empty">No matching artists. Try another name.</string>
 </resources>

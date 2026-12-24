@@ -1,5 +1,6 @@
 package com.simohypers.limusic.ui.screen.player.content
 
+import com.simohypers.limusic.ui.metadata.coverData
 import com.simohypers.limusic.ui.component.AiBadge
 import com.simohypers.limusic.ui.component.creditName
 import com.simohypers.limusic.ui.theme.rounded
@@ -320,8 +321,7 @@ internal fun ExpressiveArtworkCardPage(
                         model =
                             ImageRequest
                                 .Builder(LocalPlatformContext.current)
-                                .data(artworkUrl)
-                                .diskCachePolicy(CachePolicy.ENABLED)
+                                .coverData(state.coverModel(artworkUrl))
                                 .crossfade(550)
                                 .build(),
                         contentDescription = "",
@@ -510,9 +510,7 @@ internal fun ExpressiveArtworkCardPage(
                         model =
                             ImageRequest
                                 .Builder(LocalPlatformContext.current)
-                                .data(staticThumb)
-                                .diskCachePolicy(CachePolicy.ENABLED)
-                                .diskCacheKey(staticThumb)
+                                .coverData(state.coverModel(staticThumb, page))
                                 .crossfade(300)
                                 .build(),
                         contentDescription = pageTrack.title,

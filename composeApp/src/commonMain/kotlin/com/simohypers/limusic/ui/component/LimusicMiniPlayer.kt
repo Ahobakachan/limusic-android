@@ -1,5 +1,6 @@
 package com.simohypers.limusic.ui.component
 
+import com.simohypers.limusic.domain.data.model.metadata.displayArtists
 import com.simohypers.limusic.domain.utils.Ai
 import limusic.composeapp.generated.resources.Res
 import limusic.composeapp.generated.resources.waiting_for_network
@@ -435,7 +436,7 @@ private fun MiniPlayerTrack(
                 )
             } else {
                 Text(
-                    text = mirror?.artists ?: song?.artistName?.joinToString(", ").orEmpty(),
+                    text = mirror?.displayArtists() ?: song?.artistName?.joinToString(", ").orEmpty(),
                     style = typo().bodySmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

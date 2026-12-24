@@ -13,6 +13,8 @@ import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
+import com.simohypers.limusic.ui.metadata.mirrorCover
+import com.simohypers.limusic.ui.metadata.coverData
 import com.materialkolor.ktx.themeColorOrNull
 import com.simohypers.limusic.expect.ui.toImageBitmap
 import com.simohypers.limusic.expect.ui.toReadableBitmap
@@ -32,9 +34,17 @@ internal fun PagerState.pageBelow(): Int = floor(currentPage + currentPageOffset
 /** How far the pager has slid from [below] on to the page after it, 0 when it is on [below]. */
 internal fun PagerState.slidPast(below: Int): Float = (currentPage + currentPageOffsetFraction - below).coerceIn(0f, 1f)
 
-/** The cover the artwork pager shows for [page]. */
-internal fun NowPlayingContentState.pageCover(page: Int): String? =
-    artworkQueue.getOrNull(page)?.thumbnails?.maxByOrNull { it.width * it.height }?.url
+/** Resolve the real playing ID, not an adjacent queue occurrence or the stale catalog URL. */
+@Composable
+internal fun NowPlayingContentState.coverModel(fallback: String? = screenData.thumbnailURL, page: Int? = null): Any? =
+    mirrorCover(if (page == null || page == currentOrderIndex) playingVideoId else artworkQueue.getOrNull(page)?.videoId, fallback)
+
+/** The cover the artwork pager shows for [page], with the same override as the mini player. */
+@Composable
+internal fun NowPlayingContentState.pageCover(page: Int): Any? {
+    val url = artworkQueue.getOrNull(page)?.thumbnails?.maxByOrNull { it.width * it.height }?.url
+    return coverModel(if (page == currentOrderIndex) screenData.thumbnailURL ?: url else url, page)
+}
 
 /**
  * The cover colour of the page the pager is on, blended into the next page's as the pager slides,
@@ -67,10 +77,11 @@ internal fun rememberPagerCoverColor(state: NowPlayingContentState): Color? {
 
 /** [coverColor] of each of [urls], filled in as they are read; a url read with no colour maps to null. */
 @Composable
-private fun rememberCoverColors(urls: List<String>): Map<String, Color?> {
+private fun rememberCoverColors(urls: List<Any>): Map<Any, Color?> {
     val context = LocalPlatformContext.current
-    val colors = remember { mutableStateMapOf<String, Color?>() }
+    val colors = remember { mutableStateMapOf<Any, Color?>() }
     LaunchedEffect(urls) {
+        colors.keys.toList().filter { it !in urls }.forEach { colors.remove(it) }
         for (url in urls) if (!colors.containsKey(url)) colors[url] = coverColor(context, url)
     }
     return colors
@@ -79,12 +90,12 @@ private fun rememberCoverColors(urls: List<String>): Map<String, Color?> {
 /** The colour "Adapt colors to artwork" takes from the cover at [url]; null for a colourless or unreadable one. */
 internal suspend fun coverColor(
     context: PlatformContext,
-    url: String,
+    url: Any,
 ): Color? {
     val image =
         SingletonImageLoader
             .get(context)
-            .execute(ImageRequest.Builder(context).data(url).size(COVER_COLOR_PX).build())
+            .execute(ImageRequest.Builder(context).coverData(url).size(COVER_COLOR_PX).build())
             .image ?: return null
     return withContext(Dispatchers.Default) {
         runCatching { image.toImageBitmap().toReadableBitmap(COVER_COLOR_PX, COVER_COLOR_PX).themeColorOrNull() }.getOrNull()

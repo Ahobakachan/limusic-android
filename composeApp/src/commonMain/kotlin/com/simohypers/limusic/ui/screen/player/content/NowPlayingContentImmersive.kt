@@ -1,5 +1,6 @@
 package com.simohypers.limusic.ui.screen.player.content
 
+import com.simohypers.limusic.ui.metadata.coverData
 import com.simohypers.limusic.ui.component.AiBadge
 import com.simohypers.limusic.ui.theme.rounded
 import androidx.compose.animation.AnimatedVisibility
@@ -775,9 +776,7 @@ private fun ImmersiveMainView(
                                     model =
                                         ImageRequest
                                             .Builder(LocalPlatformContext.current)
-                                            .data(state.screenData.thumbnailURL)
-                                            .diskCachePolicy(CachePolicy.ENABLED)
-                                            .diskCacheKey(state.screenData.thumbnailURL)
+                                            .coverData(state.coverModel())
                                             .crossfade(300)
                                             .build(),
                                     placeholder = rememberHolderPainter(),
@@ -876,12 +875,12 @@ internal fun BoxScope.ImmersiveArtworkBackdrop(
     // scaled far past its own resolution — at this blur that costs nothing visually. For the same
     // reason it is blurred at an eighth of the screen's size, once, when it loads (PreBlurredCover),
     // with the live blur at that size (LowResBlur) standing in until then.
-    if (!backdropUrl.isNullOrBlank()) {
+    val backdropModel = state.coverModel(backdropUrl)
+    if (backdropModel != null) {
         val backdropRequest =
             ImageRequest
                 .Builder(LocalPlatformContext.current)
-                .data(backdropUrl)
-                .diskCachePolicy(CachePolicy.ENABLED)
+                .coverData(backdropModel)
                 .build()
         // The sharp picture, loaded for the palette and the url fallback only and never drawn: the
         // page shows the blurred copy, which may well be ready (cached) before this, or instead of it.
@@ -1038,8 +1037,7 @@ private fun ImmersiveArtworkPage(
             val coverRequest =
                 ImageRequest
                     .Builder(LocalPlatformContext.current)
-                    .data(artworkUrl)
-                    .diskCachePolicy(CachePolicy.ENABLED)
+                    .coverData(state.coverModel(artworkUrl))
                     .crossfade(550)
                     .build()
             val coverAlpha = if (pageShowsFullscreen) 0f else 1f - clipAlpha
@@ -1298,9 +1296,7 @@ private fun ImmersiveArtworkPage(
             val thumbRequest =
                 ImageRequest
                     .Builder(LocalPlatformContext.current)
-                    .data(staticThumb)
-                    .diskCachePolicy(CachePolicy.ENABLED)
-                    .diskCacheKey(staticThumb)
+                    .coverData(state.coverModel(staticThumb, page))
                     .crossfade(300)
                     .build()
             CoverBlurLayers(model = thumbRequest, height = artworkHeight, modifier = Modifier.align(Alignment.TopCenter))

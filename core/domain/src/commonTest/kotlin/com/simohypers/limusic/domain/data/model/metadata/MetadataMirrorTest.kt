@@ -37,4 +37,16 @@ class MetadataMirrorTest {
         kotlin.test.assertEquals("My draft", rebaseMetadataText("Original", "My draft", "PC title"))
         kotlin.test.assertEquals("", rebaseMetadataText("Album", "", "PC album"))
     }
+
+    @Test
+    fun artistNamesDoNotDependOnLinks() {
+        val plain = MirrorTrack("Track", "Unlinked")
+        assertEquals("Unlinked", plain.displayArtists())
+        assertNull(plain.displayCredits().single().id)
+        val linked = "UC" + "a".repeat(22)
+        val multi = plain.copy(artists = "", artistCredits = listOf(MirrorCredit("A", linked), MirrorCredit("B")))
+        assertEquals("A & B", multi.displayArtists())
+        assertEquals(listOf(MirrorCredit("A", linked), MirrorCredit("B")), normalizedMetadataCredits(multi.editableCredits()))
+        assertEquals(listOf(MirrorCredit("B")), normalizedMetadataCredits(listOf(MirrorCredit(" B ", "fake"))))
+    }
 }

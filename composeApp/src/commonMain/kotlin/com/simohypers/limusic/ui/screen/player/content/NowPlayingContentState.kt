@@ -93,6 +93,7 @@ private fun Int.toKhzLabel(): String {
 @Stable
 class NowPlayingContentState(
     val screenData: NowPlayingScreenData,
+    val playingVideoId: String? = null,
     val controllerState: ControlState,
     val timelineState: TimeLine,
     val timelineFlow: StateFlow<TimeLine>,

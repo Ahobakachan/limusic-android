@@ -32,7 +32,8 @@ fun MetadataEditDialog(seed: MetadataEditSeed, store: DataStoreManager, onDismis
     var baseline by remember(seed) { mutableStateOf(first) }
     var initial by remember(seed) { mutableStateOf(first?.tracks?.get(seed.id) ?: seed.original) }
     var title by remember(seed) { mutableStateOf(initial.title) }
-    var artists by remember(seed) { mutableStateOf(initial.artists) }
+    var credits by remember(seed) { mutableStateOf(initial.editableCredits()) }
+    var bindingIndex by remember(seed) { mutableStateOf<Int?>(null) }
     var album by remember(seed) { mutableStateOf(initial.album.orEmpty()) }
     var year by remember(seed) { mutableStateOf(initial.year.orEmpty()) }
     var lyrics by remember(seed) { mutableStateOf(initial.lyrics.orEmpty()) }
@@ -40,7 +41,7 @@ fun MetadataEditDialog(seed: MetadataEditSeed, store: DataStoreManager, onDismis
         if (baseline == null && metadataSelectedSource(source) && mirror.source == source && mirror.revision.isNotBlank()) {
             val latest = mirror.tracks[seed.id] ?: seed.original
             title = rebaseMetadataText(initial.title, title, latest.title)
-            artists = rebaseMetadataText(initial.artists, artists, latest.artists)
+            if (credits == initial.editableCredits() && bindingIndex == null) credits = latest.editableCredits()
             album = rebaseMetadataText(initial.album.orEmpty(), album, latest.album.orEmpty())
             year = rebaseMetadataText(initial.year.orEmpty(), year, latest.year.orEmpty())
             lyrics = rebaseMetadataText(initial.lyrics.orEmpty(), lyrics, latest.lyrics.orEmpty())
@@ -102,7 +103,36 @@ fun MetadataEditDialog(seed: MetadataEditSeed, store: DataStoreManager, onDismis
                     }) { Text(stringResource(Res.string.metadata_sync_refresh)) }
                 }
                 OutlinedTextField(title, { title = it }, label = { Text(stringResource(Res.string.metadata_edit_track)) }, singleLine = true, enabled = !busy)
-                OutlinedTextField(artists, { artists = it }, label = { Text(stringResource(Res.string.metadata_edit_artists)) }, singleLine = true, enabled = !busy)
+                Text(stringResource(Res.string.metadata_edit_artists), style = MaterialTheme.typography.labelLarge)
+                credits.forEachIndexed { index, credit ->
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        OutlinedTextField(
+                            credit.text, { value ->
+                                credits = credits.mapIndexed { i, c -> if (i == index) c.copy(text = value, id = c.id.takeIf { value == c.text }) else c }
+                            },
+                            label = { Text(stringResource(Res.string.metadata_edit_artist_number, index + 1)) },
+                            singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth(),
+                        )
+                        Text(
+                            stringResource(if (credit.id != null) Res.string.metadata_edit_artist_bound else Res.string.metadata_edit_artist_unbound),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            TextButton(enabled = !busy && credit.text.isNotBlank(), onClick = { bindingIndex = index }) {
+                                Text(stringResource(Res.string.metadata_edit_artist_find))
+                            }
+                            if (credit.id != null) TextButton(enabled = !busy, onClick = {
+                                credits = credits.mapIndexed { i, c -> if (i == index) c.copy(id = null) else c }
+                            }) { Text(stringResource(Res.string.metadata_edit_artist_unlink)) }
+                            if (credits.size > 1) TextButton(enabled = !busy, onClick = {
+                                credits = credits.filterIndexed { i, _ -> i != index }
+                            }) { Text(stringResource(Res.string.metadata_edit_artist_remove)) }
+                        }
+                    }
+                }
+                TextButton(enabled = !busy && credits.size < 30, onClick = { credits = credits + MirrorCredit("") }) {
+                    Text(stringResource(Res.string.metadata_edit_artist_add))
+                }
                 OutlinedTextField(album, { album = it }, label = { Text(stringResource(Res.string.metadata_edit_album)) }, singleLine = true, enabled = !busy)
                 OutlinedTextField(year, { year = it }, label = { Text(stringResource(Res.string.metadata_edit_year)) }, singleLine = true, enabled = !busy, isError = year.isNotEmpty() && !year.matches(Regex("[0-9]{4}")))
                 OutlinedTextField(lyrics, { lyrics = it }, label = { Text(stringResource(Res.string.metadata_edit_lyrics)) }, minLines = 2, maxLines = 5, enabled = !busy)
@@ -118,9 +148,12 @@ fun MetadataEditDialog(seed: MetadataEditSeed, store: DataStoreManager, onDismis
         },
         confirmButton = {
             TextButton(enabled = ready && !busy && title.isNotBlank() && year.matches(Regex("(?:[0-9]{4})?")), onClick = {
-                val value = initial.copy(title=title, artists=artists,
-                    artistId=initial.artistId.takeIf { artists == initial.artists },
-                    artistCredits=initial.artistCredits.takeIf { artists == initial.artists },
+                val normalized = normalizedMetadataCredits(credits)
+                val unchanged = credits == initial.editableCredits()
+                val value = initial.copy(title=title,
+                    artists=if (unchanged) initial.artists else normalized.joinToString(" & ") { it.text },
+                    artistId=initial.artistId.takeIf { unchanged },
+                    artistCredits=if (unchanged) initial.artistCredits else normalized,
                     album=if (album == initial.album.orEmpty()) initial.album else album,
                     year=if (year == initial.year.orEmpty()) initial.year else year,
                     lyrics=if (lyrics == initial.lyrics.orEmpty()) initial.lyrics else lyrics)
@@ -129,6 +162,14 @@ fun MetadataEditDialog(seed: MetadataEditSeed, store: DataStoreManager, onDismis
         },
         dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text(stringResource(Res.string.metadata_edit_cancel)) } },
     )
+    bindingIndex?.let { index ->
+        credits.getOrNull(index)?.let { credit ->
+            MetadataArtistPicker(query = credit.text, onDismiss = { bindingIndex = null }) { selected ->
+                credits = credits.mapIndexed { i, c -> if (i == index) selected else c }
+                bindingIndex = null
+            }
+        }
+    }
 }
 
 @Composable

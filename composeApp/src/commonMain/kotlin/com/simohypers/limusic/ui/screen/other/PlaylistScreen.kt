@@ -1,5 +1,6 @@
 package com.simohypers.limusic.ui.screen.other
 
+import com.simohypers.limusic.domain.data.model.metadata.displayArtists
 import com.simohypers.limusic.domain.utils.Ai
 import com.simohypers.limusic.ui.component.AiFoldLine
 import com.simohypers.limusic.ui.component.aiFilter
@@ -209,7 +210,7 @@ fun PlaylistScreen(
                 unfolded.filter { (_, it) ->
                     val edited = syncedTracks[it.videoId]
                     (edited?.title ?: it.title).contains(query, ignoreCase = true) ||
-                        (edited?.artists ?: it.artists?.joinToString(", "))?.contains(query, ignoreCase = true) == true ||
+                        (edited?.displayArtists() ?: it.artists?.joinToString(", "))?.contains(query, ignoreCase = true) == true ||
                         edited?.album?.contains(query, ignoreCase = true) == true
                 }
             }

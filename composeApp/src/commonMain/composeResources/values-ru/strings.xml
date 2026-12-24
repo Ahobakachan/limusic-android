@@ -57,4 +57,13 @@
     <string name="metadata_edit_pending">Предыдущая правка в очереди. Завершите или очистите её в разделе «Устройства».</string>
     <string name="metadata_edit_changed_source">Источник изменился. Перед отправкой откройте редактор заново.</string>
     <string name="metadata_edit_no_baseline">Копия ещё не получена. Можно отправить новую правку; существующие правки на ПК не будут перезаписаны.</string>
+    <string name="metadata_edit_artist_number">Исполнитель %1$d</string>
+    <string name="metadata_edit_artist_bound">Привязан к YT Music</string>
+    <string name="metadata_edit_artist_unbound">Только имя, без ссылки</string>
+    <string name="metadata_edit_artist_find">Найти в YT Music</string>
+    <string name="metadata_edit_artist_unlink">Отвязать</string>
+    <string name="metadata_edit_artist_remove">Убрать</string>
+    <string name="metadata_edit_artist_add">Добавить исполнителя</string>
+    <string name="metadata_edit_artist_error">Не удалось найти исполнителей в YT Music.</string>
+    <string name="metadata_edit_artist_empty">Ничего не найдено. Попробуйте другое имя.</string>
 </resources>

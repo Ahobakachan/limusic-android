@@ -1,5 +1,6 @@
 package com.simohypers.limusic.ui.component
 
+import com.simohypers.limusic.domain.data.model.metadata.displayArtists
 import com.simohypers.limusic.domain.utils.Ai
 import com.simohypers.limusic.ui.theme.rounded
 import androidx.compose.animation.AnimatedVisibility
@@ -386,7 +387,7 @@ fun SongFullWidthItems(
                     }
                     Text(
                         text =
-                            mirror?.artists ?: (
+                            mirror?.displayArtists() ?: (
                                 track?.artists?.toListName()?.connectArtists()
                                     ?: songEntity?.artistName?.connectArtists()
                             ) ?: "",

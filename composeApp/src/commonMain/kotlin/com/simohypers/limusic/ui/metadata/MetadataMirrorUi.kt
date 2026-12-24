@@ -41,3 +41,18 @@ fun mirrorCover(id: String?, fallback: String?): Any? {
     val cover = id?.let { covers[it] }
     return remember(cover, fallback) { cover?.let { runCatching { Base64.decode(it) }.getOrNull() } ?: fallback }
 }
+
+/** A local JPEG takes precedence over its catalog URL. Never pin the replacement to the
+ * catalog cache key: editing the image must not resurrect the old cover from Coil. */
+fun coil3.request.ImageRequest.Builder.coverData(model: Any?, urlKey: String? = model as? String): coil3.request.ImageRequest.Builder {
+    data(model)
+    if (model is ByteArray) {
+        diskCachePolicy(coil3.request.CachePolicy.DISABLED)
+        memoryCachePolicy(coil3.request.CachePolicy.DISABLED)
+        diskCacheKey(null)
+    } else {
+        diskCachePolicy(coil3.request.CachePolicy.ENABLED)
+        if (urlKey != null) diskCacheKey(urlKey)
+    }
+    return this
+}

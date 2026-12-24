@@ -44,6 +44,16 @@ data class MirrorTrack(
             it.text.isNotBlank() && it.text.length <= 16384 && (it.id == null || it.id.matches(channelId))
         })
 }
+/** An artist name is display data; an optional UC channel ID is navigation data. */
+fun metadataChannelId(id: String?) = id?.takeIf { it.matches(channelId) }
+fun MirrorTrack.displayCredits(): List<MirrorCredit> =
+    artistCredits.orEmpty().filter { it.text.isNotBlank() }.takeIf { it.isNotEmpty() }
+        ?: artists.takeIf { it.isNotBlank() }?.let { listOf(MirrorCredit(it, metadataChannelId(artistId))) }.orEmpty()
+fun MirrorTrack.displayArtists(): String = displayCredits().joinToString(" & ") { it.text }
+fun MirrorTrack.editableCredits(): List<MirrorCredit> = displayCredits().ifEmpty { listOf(MirrorCredit("")) }
+fun normalizedMetadataCredits(credits: List<MirrorCredit>): List<MirrorCredit> =
+    credits.filter { it.text.isNotBlank() }.take(30).map { MirrorCredit(it.text.trim(), metadataChannelId(it.id)) }
+
 @Serializable
 data class MirrorMetadataRow(val id: String, val value: MirrorTrack)
 @Serializable
