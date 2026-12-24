@@ -105,3 +105,33 @@ private fun validMirrorJpeg(encoded: String): Boolean {
     }
     return false
 }
+
+const val METADATA_EDIT_MAX_BYTES = 4 * 1024 * 1024
+fun metadataVideoId(id: String) = id.matches(videoId)
+
+@Serializable
+data class MetadataMutation(
+    val kind: String,
+    val id: String,
+    val base: MirrorTrack? = null,
+    val value: MirrorTrack? = null,
+    val baseHash: String? = null,
+    val jpeg: String? = null,
+) {
+    fun valid(): Boolean = metadataVideoId(id) && when (kind) {
+        "tags" -> (base?.valid() ?: true) && (value?.let { it.valid() && it.title.isNotBlank() } ?: true) && jpeg == null && baseHash == null
+        "artwork" -> base == null && value == null && (baseHash?.matches(revisionId) ?: true) && (jpeg?.let(::validMirrorJpeg) ?: true)
+        else -> false
+    }
+}
+@Serializable
+data class PendingMetadataEdit(val source: String, val request: String, val mutation: MetadataMutation, val status: String = "queued")
+fun encodeMetadataMutation(mutation: MetadataMutation) = mirrorJson.encodeToString(MetadataMutation.serializer(), mutation)
+fun encodePendingMetadataEdit(edit: PendingMetadataEdit) = mirrorJson.encodeToString(PendingMetadataEdit.serializer(), edit)
+fun parsePendingMetadataEdit(raw: String?): PendingMetadataEdit? =
+    raw?.takeIf { it.length <= METADATA_EDIT_MAX_BYTES }?.let {
+        runCatching { mirrorJson.decodeFromString<PendingMetadataEdit>(it).takeIf { e ->
+            e.source.isNotBlank() && e.source.length <= 128 && e.request.matches(Regex("[A-Za-z0-9_-]{1,64}")) &&
+                e.status in listOf("queued", "applied", "conflict", "denied", "invalid", "error") && e.mutation.valid()
+        } }.getOrNull()
+    }

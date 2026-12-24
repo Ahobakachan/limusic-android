@@ -108,6 +108,8 @@ kotlin {
             // Navigation Compose
             implementation(libs.navigation.compose)
 
+            implementation(libs.okio)
+
             // Kotlin Serialization
             implementation(libs.kotlinx.serialization.json)
 

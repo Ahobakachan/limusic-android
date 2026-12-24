@@ -1,5 +1,15 @@
 package com.simohypers.limusic.ui.screen.home
 
+import com.simohypers.limusic.domain.data.model.metadata.parsePendingMetadataEdit
+import com.simohypers.limusic.domain.data.model.metadata.encodePendingMetadataEdit
+import limusic.composeapp.generated.resources.metadata_edit_queued
+import limusic.composeapp.generated.resources.metadata_edit_applied
+import limusic.composeapp.generated.resources.metadata_edit_conflict
+import limusic.composeapp.generated.resources.metadata_edit_denied
+import limusic.composeapp.generated.resources.metadata_edit_error
+import limusic.composeapp.generated.resources.metadata_edit_discard
+import limusic.composeapp.generated.resources.metadata_edit_retry
+
 import com.simohypers.limusic.ui.theme.rounded
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -144,6 +154,8 @@ fun DevicesSettingsScreen(
     val scope = rememberCoroutineScope()
     val metadataSource by remember(store) { store.getString(METADATA_SOURCE) }.collectAsStateWithLifecycle(initialValue = null)
     val metadataStatus by remember(store) { store.getString(METADATA_SYNC_STATUS) }.collectAsStateWithLifecycle(initialValue = null)
+    val pendingRaw by store.metadataPendingEdit.collectAsStateWithLifecycle(initialValue = null)
+    val pending = remember(pendingRaw) { parsePendingMetadataEdit(pendingRaw) }
     val mirror = LocalMetadataMirror.current
     var menuFor by remember { mutableStateOf<LinkedDevice?>(null) }
 
@@ -212,6 +224,28 @@ fun DevicesSettingsScreen(
                         store.putString(METADATA_CLEAR, "true")
                     }
                 }) { Text(stringResource(Res.string.metadata_sync_clear)) }
+            }
+            pending?.let { edit ->
+                Text(stringResource(when (edit.status) {
+                    "queued" -> Res.string.metadata_edit_queued
+                    "applied" -> Res.string.metadata_edit_applied
+                    "conflict" -> Res.string.metadata_edit_conflict
+                    "denied" -> Res.string.metadata_edit_denied
+                    else -> Res.string.metadata_edit_error
+                }), style = typo().bodySmall)
+                Row {
+                    if (edit.status in listOf("denied", "error", "queued")) {
+                        TextButton(enabled = edit.source == metadataSource, onClick = {
+                            scope.launch {
+                                store.compareMetadataPendingEdit(pendingRaw, encodePendingMetadataEdit(edit.copy(status="queued")))
+                                store.putString(METADATA_REFRESH, Random.nextLong().toString())
+                            }
+                        }) { Text(stringResource(Res.string.metadata_edit_retry)) }
+                    }
+                    TextButton(onClick = {
+                        scope.launch { store.compareMetadataPendingEdit(pendingRaw, "") }
+                    }) { Text(stringResource(Res.string.metadata_edit_discard)) }
+                }
             }
             Spacer(Modifier.height(innerPadding.calculateBottomPadding() + 24.dp))
         }

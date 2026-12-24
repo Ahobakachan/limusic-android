@@ -1,5 +1,12 @@
 package com.simohypers.limusic.ui.component
 
+import com.simohypers.limusic.ui.metadata.MetadataEditDialog
+import com.simohypers.limusic.ui.metadata.MetadataEditSeed
+import com.simohypers.limusic.domain.data.model.metadata.MirrorTrack
+import com.simohypers.limusic.domain.data.model.metadata.MirrorCredit
+import com.simohypers.limusic.domain.data.model.metadata.metadataVideoId
+import limusic.composeapp.generated.resources.metadata_edit_title
+
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.datetime.TimeZone
@@ -618,6 +625,7 @@ private fun NowPlayingBottomSheetContent(
             }
         }
 
+    var metadataEdit by remember { mutableStateOf<MetadataEditSeed?>(null) }
     var addToAPlaylist by remember { mutableStateOf(false) }
     var sleepTimer by remember { mutableStateOf(false) }
     var isBottomSheetVisible by rememberSaveable { mutableStateOf(false) }
@@ -936,6 +944,17 @@ private fun NowPlayingBottomSheetContent(
                             onShowInfo()
                         }
                     }
+                    if (metadataVideoId(song.videoId)) {
+                        ActionButton(icon = LimusicIcons.Edit, text = Res.string.metadata_edit_title) {
+                            metadataEdit = MetadataEditSeed(song.videoId, MirrorTrack(
+                                title = song.title, artists = song.listArtists.joinToString(", ") { it.name },
+                                artistCredits = song.listArtists.filter { it.name.isNotBlank() }.take(30).map {
+                                    MirrorCredit(it.name, it.id?.takeIf { id -> id.matches(Regex("UC[A-Za-z0-9_-]{22}")) })
+                                }.takeIf { it.isNotEmpty() },
+                                album = song.album?.name,
+                            ))
+                        }
+                    }
                     // Removing comes last, as on desktop, in the error colour.
                     if (onDelete != null) {
                         ActionButton(
@@ -964,6 +983,7 @@ private fun NowPlayingBottomSheetContent(
             }
         }
     }
+    metadataEdit?.let { MetadataEditDialog(it, dataStoreManager) { metadataEdit = null } }
 }
 
 /** The song at the top of its menu, with Like as a heart at the right instead of a row. */

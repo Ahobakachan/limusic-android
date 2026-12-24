@@ -20,4 +20,25 @@
     <string name="metadata_sync_counts">В копии: %1$d треков · %2$d обложек</string>
     <string name="metadata_sync_refresh">Синхронизировать</string>
     <string name="metadata_sync_clear">Отключить и очистить копию</string>
+    <string name="metadata_edit_title">Изменить метаданные</string>
+    <string name="metadata_edit_hint">Правки отправляются на связанный ПК. Теги и обложка отправляются отдельно.</string>
+    <string name="metadata_edit_not_ready">Сначала выберите ПК и синхронизируйте метаданные. Завершите или очистите ожидающую правку в разделе «Устройства».</string>
+    <string name="metadata_edit_track">Название</string>
+    <string name="metadata_edit_artists">Исполнители</string>
+    <string name="metadata_edit_album">Альбом</string>
+    <string name="metadata_edit_year">Год</string>
+    <string name="metadata_edit_lyrics">Текст песни</string>
+    <string name="metadata_edit_reset">Сбросить теги на ПК</string>
+    <string name="metadata_edit_choose_cover">Выбрать обложку</string>
+    <string name="metadata_edit_send_cover">Отправить выбранную обложку</string>
+    <string name="metadata_edit_remove_cover">Удалить обложку на ПК</string>
+    <string name="metadata_edit_error">Не удалось сохранить или отправить правку. Проверьте раздел «Устройства».</string>
+    <string name="metadata_edit_send">Отправить теги</string>
+    <string name="metadata_edit_cancel">Отмена</string>
+    <string name="metadata_edit_queued">Правка в очереди; ожидается подтверждение от ПК.</string>
+    <string name="metadata_edit_applied">ПК подтвердил правку.</string>
+    <string name="metadata_edit_conflict">На ПК есть более свежие правки. Очистите очередь, обновите копию и повторите редактирование.</string>
+    <string name="metadata_edit_denied">ПК запретил запись. Разрешите редактирование метаданных для телефона в настройках устройств.</string>
+    <string name="metadata_edit_discard">Очистить очередь</string>
+    <string name="metadata_edit_retry">Повторить</string>
 </resources>

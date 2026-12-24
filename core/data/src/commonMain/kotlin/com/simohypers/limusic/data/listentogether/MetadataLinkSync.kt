@@ -38,6 +38,14 @@ internal class MetadataLinkSync(
         var sentAt: Long = 0,
         var retries: Int = 0,
     )
+    private data class Upload(
+        val raw: String, val edit: PendingMetadataEdit, val bytes: ByteArray, val digest: String,
+        var index: Int = 0, var sentAt: Long = 0, var retries: Int = 0,
+    ) {
+        val total = (bytes.size + METADATA_CHUNK_BYTES - 1) / METADATA_CHUNK_BYTES
+    }
+    private var upload: Upload? = null
+    private var uploadAt = 0L
     private val lock = Mutex()
     private var transfer: Transfer? = null
     private var lastSource = ""
@@ -53,7 +61,7 @@ internal class MetadataLinkSync(
             while (true) {
                 try { lock.withLock { tick() } }
                 catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                catch (_: Exception) { transfer = null; nextAt = now() + 60_000; status("error") }
+                catch (_: Exception) { transfer = null; upload = null; nextAt = now() + 60_000; status("error") }
                 delay(3_000)
             }
         }
@@ -82,12 +90,15 @@ internal class MetadataLinkSync(
         val refresh = store.getString(METADATA_REFRESH).first().orEmpty()
         if (source != lastSource || refresh != lastRefresh) {
             transfer = null
+            upload = null
+            uploadAt = 0
             nextAt = 0
             lastSource = source
             lastRefresh = refresh
         }
-        if (source.isBlank()) { transfer = null; status("off"); return }
-        if (!online(source)) { transfer = null; nextAt = 0; status("waiting"); return }
+        if (source.isBlank()) { transfer = null; upload = null; status("off"); return }
+        if (!online(source)) { transfer = null; upload = null; uploadAt = 0; nextAt = 0; status("waiting"); return }
+        if (sendPending(source)) return
         val t = transfer
         if (t != null) {
             if (now() - t.sentAt >= 15_000) {
@@ -109,6 +120,53 @@ internal class MetadataLinkSync(
         status("syncing")
         send(fresh)
     }
+    private suspend fun sendPending(source: String): Boolean {
+        val raw = store.metadataPendingEdit.first()
+        var u = upload
+        if (u?.raw != raw) { upload = null; u = null }
+        if (u == null) {
+            val edit = parsePendingMetadataEdit(raw)?.takeIf { it.status == "queued" && it.source == source } ?: return false
+            if (now() < uploadAt) return false
+            val bytes = encodeMetadataMutation(edit.mutation).encodeToByteArray()
+            if (bytes.size !in 1..METADATA_EDIT_MAX_BYTES) {
+                store.compareMetadataPendingEdit(raw, encodePendingMetadataEdit(edit.copy(status = "invalid")))
+                return false
+            }
+            u = Upload(raw!!, edit, bytes, bytes.toByteString().sha256().hex())
+            upload = u
+            transfer = null
+            sendEdit(u)
+        } else if (now() - u.sentAt >= 15_000) {
+            if (u.retries++ >= 3) { upload = null; uploadAt = now() + 60_000; return false }
+            sendEdit(u)
+        }
+        return true
+    }
+    private fun sendEdit(u: Upload) {
+        u.sentAt = now()
+        val chunk = u.bytes.copyOfRange(u.index * METADATA_CHUNK_BYTES, minOf(u.bytes.size, (u.index + 1) * METADATA_CHUNK_BYTES))
+        session.sync(u.edit.source, buildJsonObject {
+            put("kind", "sync_metadata_edit"); put("v", 1); put("request", u.edit.request)
+            put("digest", u.digest); put("index", u.index); put("total", u.total); put("chunk", Base64.encode(chunk))
+        })
+    }
+    suspend fun receiveEditAck(from: String, a: JsonObject) = lock.withLock {
+        val u = upload ?: return@withLock
+        if (from != u.edit.source || !online(from) || store.getString(METADATA_SOURCE).first() != from ||
+            store.metadataPendingEdit.first() != u.raw || a.str("request") != u.edit.request ||
+            a.str("digest") != u.digest || a.long("v") != 1L || a.long("index") != u.index.toLong()) return@withLock
+        when (val result = a.str("status") ?: return@withLock) {
+            "next" -> { if (u.index < u.total - 1) { u.index++; u.retries = 0; sendEdit(u) }; Unit }
+            "restart" -> { upload = null; uploadAt = now() + 3_000 }
+            "applied", "conflict", "denied", "invalid", "error" -> {
+                if (result == "applied" && u.index != u.total - 1) return@withLock
+                store.compareMetadataPendingEdit(u.raw, encodePendingMetadataEdit(u.edit.copy(status = result)))
+                upload = null; uploadAt = 0; transfer = null; nextAt = 0
+            }
+            else -> Unit
+        }
+    }
+
     private fun send(t: Transfer) {
         t.sentAt = now()
         session.sync(t.source, buildJsonObject {

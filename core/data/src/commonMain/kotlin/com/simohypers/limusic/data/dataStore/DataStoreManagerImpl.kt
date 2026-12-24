@@ -152,6 +152,19 @@ internal class DataStoreManagerImpl(
         }
     }
 
+    override val metadataPendingEdit: Flow<String?> =
+        metadataDataStore.data.map { it[stringPreferencesKey("pending_edit")] }
+
+    override suspend fun compareMetadataPendingEdit(expected: String?, replacement: String): Boolean =
+        withContext(Dispatchers.IO) {
+            var changed = false
+            metadataDataStore.edit {
+                val key = stringPreferencesKey("pending_edit")
+                if (it[key] == expected) { it[key] = replacement; changed = true }
+            }
+            changed
+        }
+
     override val metadataMirror: Flow<String?> =
         metadataDataStore.data.map { it[stringPreferencesKey("snapshot")] }
 
