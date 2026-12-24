@@ -27,7 +27,14 @@ jobs:
           python3 scripts/select-preview-apk.check.py
           bash scripts/prepare-preview-sdk.check.sh
           bash scripts/prepare-preview-sdk.sh
+      - name: Configure persistent preview signing
+        id: signing
+        env:
+          PLUS_ANDROID_SIGNING: ${{ secrets.PLUS_ANDROID_SIGNING }}
+        run: python3 scripts/prepare-plus-signing.py
       - name: Host tests and debug APK
+        env:
+          PLUS_PREVIEW_BUILD_NUMBER: ${{ github.run_number }}
         run: >-
           ./gradlew --no-daemon
           -Dorg.gradle.jvmargs="-Xmx4g -XX:+UseParallelGC -Dfile.encoding=UTF-8"
@@ -42,13 +49,21 @@ jobs:
           APK="$(python3 scripts/select-preview-apk.py androidApp/build/outputs/apk)"
           echo "Selected APK: $APK"
           APKSIGNER="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner"
-          "$APKSIGNER" verify --verbose "$APK"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          if [[ -n "${PLUS_CERT_SHA256:-}" ]]; then
+            cert="$("$APKSIGNER" verify --print-certs "$APK" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)"
+            [[ "${cert,,}" == "$PLUS_CERT_SHA256" ]] || { echo "::error::Preview APK signing certificate mismatch"; exit 1; }
+          fi
           mkdir -p out
-          cp "$APK" out/limusic-plus-0.1.0-preview-universal.apk
+          if [[ -n "${PLUS_CERT_SHA256:-}" ]]; then
+            cp "$APK" "out/limusic-plus-preview-$GITHUB_RUN_NUMBER.apk"
+          else
+            cp "$APK" "out/limusic-plus-preview-$GITHUB_RUN_NUMBER-ephemeral-key.apk"
+          fi
       - name: Upload test APK
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: limusic-plus-android-preview
+          name: limusic-plus-android-preview-${{ steps.signing.outputs.mode }}
           path: out/*.apk
           if-no-files-found: error
           retention-days: 14

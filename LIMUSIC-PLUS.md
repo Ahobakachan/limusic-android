@@ -40,3 +40,22 @@ Run 51030347524 passed Gradle host tests and APK assembly, but artifact collecti
   No volume behavior changes in this stage. Pair using PC Settings > Devices >
   Link a phone and Android Settings > Integrations > Devices. History/searches
   are shared only after consent; YouTube playlist order is stored on the account.
+
+
+## Permanent APK updates (Windows setup, once)
+
+Preview runners previously generated a fresh debug signing key. Android correctly rejects updates
+with a different certificate. The preview workflow now uses the private repository Actions secret
+PLUS_ANDROID_SIGNING; its APK certificate is checked before upload. If the secret is not present,
+the artifact is explicitly labeled ephemeral-key (not an update-compatible build).
+
+On the owner's Windows PC, inspect and run scripts/init-plus-signing.ps1. It generates a key in
+the Windows user profile only once, retains a private backup, and copies a signing bundle for the
+GitHub Actions secret form. Never commit or share the bundle. Keep the original bundle securely;
+re-running the script reuses it. If GitHub already has a key, do not create a replacement.
+
+After adding the secret, rerun the latest preview workflow. The first APK with the new permanent
+certificate cannot update an old ephemeral APK: back up app data where possible and reinstall
+once. Subsequent previews keep this certificate, the original application ID and increasing
+versionCode. Do not change the secret or regenerate the key. A rebuild of the same workflow run
+has the same version code. The key stays private; the public certificate fingerprint is safe to log.

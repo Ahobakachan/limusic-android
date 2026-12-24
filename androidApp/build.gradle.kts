@@ -40,10 +40,12 @@ android {
         applicationId = "com.ahobakachan.limusicplus.android"
         minSdk = 26
         targetSdk = 36
-        versionName =
-            libs.versions.version.name
-                .get()
-        versionCode = versionCodeOf(versionName!!)
+        val baseVersion = libs.versions.version.name.get()
+        val previewNumber = providers.environmentVariable("PLUS_PREVIEW_BUILD_NUMBER").orNull?.let {
+            it.toIntOrNull()?.takeIf { n -> n in 1..1_000_000 } ?: error("Invalid PLUS_PREVIEW_BUILD_NUMBER")
+        }
+        versionName = if (previewNumber != null) "$baseVersion-preview.$previewNumber" else baseVersion
+        versionCode = versionCodeOf(baseVersion) + (previewNumber ?: 0)
         vectorDrawables.useSupportLibrary = true
         multiDexEnabled = true
 
