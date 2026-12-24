@@ -59,3 +59,6 @@ certificate cannot update an old ephemeral APK: back up app data where possible 
 once. Subsequent previews keep this certificate, the original application ID and increasing
 versionCode. Do not change the secret or regenerate the key. A rebuild of the same workflow run
 has the same version code. The key stays private; the public certificate fingerprint is safe to log.
+
+For the one-time migration, download the `limusic-plus-android-preview-stable-key` artifact only.
+Do not uninstall the existing app until the stable-key build has completed successfully.
