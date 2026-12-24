@@ -387,21 +387,15 @@ fun SongFullWidthItems(
                     }
                     Text(
                         text =
-                            mirror?.displayArtists() ?: (
-                                track?.artists?.toListName()?.connectArtists()
-                                    ?: songEntity?.artistName?.connectArtists()
-                            ) ?: "",
+                            mirror?.displayArtists()?.takeIf { it.isNotBlank() }
+                                ?: track?.artists?.toListName()?.connectArtists()?.takeIf { it.isNotBlank() }
+                                ?: songEntity?.artistName?.connectArtists().orEmpty(),
                         style = typo().bodySmall,
                         maxLines = 1,
                         color = subtitleColor,
                         modifier =
                             Modifier
-                                .fillMaxWidth()
-                                .wrapContentHeight(align = Alignment.CenterVertically)
-                                .basicMarquee(
-                                    iterations = Int.MAX_VALUE,
-                                    animationMode = MarqueeAnimationMode.Immediately,
-                                ).focusable(),
+                                .fillMaxWidth(),
                     )
                 }
             }
