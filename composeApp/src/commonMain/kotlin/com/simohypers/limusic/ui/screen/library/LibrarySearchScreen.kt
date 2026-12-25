@@ -223,7 +223,7 @@ fun LibrarySearchScreen(
             }
         }
 
-        val foundSongs =
+        val matchingTracks =
             remember(catalog, query, customTags) {
                 catalog.filter { track ->
                     val custom = customTags[track.videoId]
@@ -235,6 +235,11 @@ fun LibrarySearchScreen(
                         track.album?.name?.contains(query, ignoreCase = true) == true
                 }
             }
+        val grouped = remember(matchingTracks, downloadIds, wantsSongs) {
+            if (wantsSongs) groupSearchTracks(matchingTracks, downloadIds)
+            else matchingTracks.associate { it.videoId to listOf(it) }
+        }
+        val foundSongs = remember(grouped) { grouped.values.map { it.first() } }
         val foundArtists =
             remember(artists, subscriptions, query) {
                 (artists.data.orEmpty() + subscriptions.data.orEmpty())
@@ -290,27 +295,30 @@ fun LibrarySearchScreen(
                                 }
                             }
                             items(foundSongs.take(cap), key = { "song_${it.videoId}" }) { track ->
+                                val variants = grouped.getValue(track.videoId)
                                 Column(Modifier.animateItem()) {
                                     SongFullWidthItems(
                                         modifier = Modifier,
                                         track = track,
-                                        isPlaying = track.videoId == nowPlaying,
+                                        isPlaying = variants.any { it.videoId == nowPlaying },
                                         onClickListener = { videoId -> viewModel.playSearchSong(videoId, foundSongs) },
                                     )
                                     if (query.isNotEmpty()) {
                                         val labels = buildList {
-                                            if (track.videoId in libraryIds) add(if (loggedIn) stringResource(Res.string.songs) else likedTitle)
-                                            if (track.videoId in downloadIds) add(stringResource(Res.string.library_downloads))
+                                            if (variants.any { it.videoId in libraryIds }) add(if (loggedIn) stringResource(Res.string.songs) else likedTitle)
+                                            if (variants.any { it.videoId in downloadIds }) add(stringResource(Res.string.library_downloads))
                                         }
                                         if (labels.isNotEmpty()) Text(labels.joinToString(" · "), Modifier.padding(start = 16.dp), style = MaterialTheme.typography.bodySmall)
-                                        sources[track.videoId].orEmpty().forEach { list ->
+                                        variants.flatMap { variant ->
+                                            sources[variant.videoId].orEmpty().map { it to variant.videoId }
+                                        }.distinctBy { it.first.searchKey() }.forEach { (list, targetId) ->
                                             Text(
                                                 list.playlistTitle(),
                                                 modifier = Modifier.clickable {
                                                     val before = navController.currentBackStackEntry
                                                     navController.openLibraryItem(list)
                                                     navController.currentBackStackEntry?.takeIf { it != before }
-                                                        ?.savedStateHandle?.set("libraryTrack", track.videoId)
+                                                        ?.savedStateHandle?.set("libraryTrack", targetId)
                                                 }.padding(horizontal = 16.dp, vertical = 10.dp),
                                                 color = MaterialTheme.colorScheme.primary,
                                                 style = MaterialTheme.typography.labelLarge,
@@ -461,3 +469,72 @@ private fun LibraryChipType.toSearchFilter(): LibrarySearchFilter =
         LibraryChipType.ARTISTS -> LibrarySearchFilter.ARTISTS
         LibraryChipType.SONGS -> LibrarySearchFilter.SONGS
     }
+
+private val audioSuffix = Regex("""\.(mp3|flac|m4a|opus|ogg|wav|aac|wma)$""")
+private val spaces = Regex("""\s+""")
+private fun String.searchTag() = trim().lowercase().replace(spaces, " ")
+
+private fun Track.searchSeconds(): Int {
+    durationSeconds?.takeIf { it > 0 }?.let { return it }
+    val parts = duration?.split(':') ?: return 0
+    if (parts.size !in 2..3) return 0
+    var value = 0
+    for ((i, part) in parts.withIndex()) {
+        val n = part.toIntOrNull() ?: return 0
+        if (n < 0 || (i > 0 && n > 59) || value > 1000000) return 0
+        value = value * 60 + n
+    }
+    return value
+}
+
+private data class SearchRecording(
+    val title: String,
+    val artists: List<String>,
+    val album: String,
+    val year: String,
+    val explicit: Boolean,
+    val kind: String?,
+)
+
+internal fun groupSearchTracks(tracks: List<Track>, downloads: Set<String>): Map<String, List<Track>> {
+    val result = linkedMapOf<String, List<Track>>()
+    val buckets = mutableMapOf<SearchRecording, MutableList<Pair<Track, Int>>>()
+    for (track in tracks) {
+        result[track.videoId] = listOf(track)
+        val seconds = track.searchSeconds()
+        val title = track.title.searchTag().replace(audioSuffix, "").trim()
+        val artists = track.artists.orEmpty().map { it.name.searchTag() }.filter { it.isNotBlank() }
+        if (seconds <= 0 || title.isBlank() || artists.isEmpty()) continue
+        val key = SearchRecording(title, artists, track.album?.name.orEmpty().searchTag(),
+            track.year.orEmpty(), track.isExplicit, track.videoType)
+        buckets.getOrPut(key) { mutableListOf() }.add(track to seconds)
+    }
+    for (bucket in buckets.values) {
+        if (bucket.size < 2) continue
+        val (copies, originals) = bucket.partition { (track, _) ->
+            track.videoId in downloads || track.videoId.startsWith("LOCAL:") ||
+                track.videoType == "MUSIC_VIDEO_TYPE_PRIVATELY_OWNED_TRACK"
+        }
+        val groups = originals.map { mutableListOf(it) }
+        val fileGroups = mutableListOf<MutableList<Pair<Track, Int>>>()
+        for (copy in copies.sortedBy { it.second }) {
+            // Require every pair to fit the tolerance, even with multiple file copies.
+            val target = groups.singleOrNull { kotlin.math.abs(it.first().second - copy.second) <= 2 }
+            if (target != null && target.first().first.isAvailable &&
+                target.all { kotlin.math.abs(it.second - copy.second) <= 2 }) {
+                target.add(copy)
+            } else {
+                val last = fileGroups.lastOrNull()
+                if (last == null || copy.second - last.first().second > 2) fileGroups.add(mutableListOf(copy))
+                else last.add(copy)
+            }
+        }
+        for (group in groups + fileGroups) {
+            if (group.size < 2) continue
+            val variants = group.map { it.first }
+            result[variants.first().videoId] = variants
+            variants.drop(1).forEach { result.remove(it.videoId) }
+        }
+    }
+    return result
+}
