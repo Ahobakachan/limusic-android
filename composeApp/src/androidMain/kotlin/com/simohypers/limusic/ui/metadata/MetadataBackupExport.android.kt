@@ -29,8 +29,8 @@ actual fun MetadataBackupExport(mirror: MirrorDisplay) {
                 try {
                     result = withContext(Dispatchers.IO) {
                         val value = MetadataSnapshot("limusic-plus-metadata", 1, 0,
-                            snapshot.tracks.map { MetadataMirrorRow(it.key, it.value) },
-                            snapshot.covers.map { MetadataArtworkRow(it.key, it.value) })
+                            snapshot.tracks.map { MirrorMetadataRow(it.key, it.value) },
+                            snapshot.covers.map { MirrorArtworkRow(it.key, it.value) })
                         val json = encodePortableMetadataBackup(value)
                         context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(json.encodeToByteArray()) } != null
                     }
