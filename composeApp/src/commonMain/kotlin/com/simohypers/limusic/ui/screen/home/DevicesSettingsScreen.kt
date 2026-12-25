@@ -1,6 +1,7 @@
 package com.simohypers.limusic.ui.screen.home
 
 import androidx.compose.material3.RadioButton
+import com.simohypers.limusic.ui.metadata.MetadataBackupExport
 import androidx.compose.foundation.selection.selectable
 import com.simohypers.limusic.domain.data.model.metadata.METADATA_AUTO_SOURCE
 import limusic.composeapp.generated.resources.metadata_sync_discovering
@@ -277,6 +278,7 @@ fun DevicesSettingsScreen(
                     }
                 }) { Text(stringResource(Res.string.metadata_sync_clear)) }
             }
+            MetadataBackupExport(mirror)
             pending?.let { edit ->
                 Text(stringResource(when (edit.status) {
                     "queued" -> Res.string.metadata_edit_queued

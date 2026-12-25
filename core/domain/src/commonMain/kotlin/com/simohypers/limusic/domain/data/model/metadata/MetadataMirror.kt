@@ -88,6 +88,15 @@ fun parseMetadataSnapshot(raw: String): MetadataSnapshot? =
         mirrorJson.decodeFromString<MetadataSnapshot>(raw).takeIf { it.valid() }
     }.getOrNull()
 
+/** The portable desktop reader expects optional fields to be absent, not JSON null. */
+fun encodePortableMetadataBackup(snapshot: MetadataSnapshot): String {
+    require(snapshot.valid())
+    val json = Json { encodeDefaults = true; explicitNulls = false }
+    return json.encodeToString(MetadataSnapshot.serializer(), snapshot).also {
+        require(it.encodeToByteArray().size <= METADATA_MAX_BYTES)
+    }
+}
+
 fun encodeMetadataMirror(mirror: MetadataMirror): String = mirrorJson.encodeToString(MetadataMirror.serializer(), mirror)
 
 fun parseMetadataMirror(raw: String?): MetadataMirror? =

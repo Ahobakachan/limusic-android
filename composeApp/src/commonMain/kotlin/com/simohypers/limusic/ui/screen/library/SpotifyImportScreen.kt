@@ -170,7 +170,6 @@ import limusic.composeapp.generated.resources.spotify_import_failed_title
 import limusic.composeapp.generated.resources.spotify_import_imported_from
 import limusic.composeapp.generated.resources.spotify_import_keep_browsing_hint
 import limusic.composeapp.generated.resources.spotify_import_keep_updated
-import limusic.composeapp.generated.resources.spotify_import_keep_updated_desc
 import limusic.composeapp.generated.resources.spotify_import_keep_updated_line
 import limusic.composeapp.generated.resources.spotify_import_keep_updated_short
 import limusic.composeapp.generated.resources.spotify_import_left_out
@@ -211,7 +210,8 @@ import limusic.composeapp.generated.resources.spotify_import_to_check
 import limusic.composeapp.generated.resources.spotify_import_truncated
 import limusic.composeapp.generated.resources.spotify_import_try_again
 import limusic.composeapp.generated.resources.spotify_import_update
-import limusic.composeapp.generated.resources.spotify_import_update_done
+import limusic.composeapp.generated.resources.plus_spotify_append_done
+import limusic.composeapp.generated.resources.plus_spotify_append_description
 import limusic.composeapp.generated.resources.spotify_import_update_none
 import limusic.composeapp.generated.resources.spotify_import_updating
 import limusic.composeapp.generated.resources.spotify_import_waiting
@@ -940,7 +940,7 @@ private fun CreateSheet(
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(Res.string.spotify_import_keep_updated), style = typo().bodyMedium, color = colors.content)
-                    Text(stringResource(Res.string.spotify_import_keep_updated_desc), style = typo().bodySmall, color = colors.subtitle)
+                    Text(stringResource(Res.string.plus_spotify_append_description), style = typo().bodySmall, color = colors.subtitle)
                 }
                 Spacer(Modifier.width(12.dp))
                 Switch(checked = auto, onCheckedChange = null)
@@ -1216,8 +1216,8 @@ fun SpotifySourceButton(
         tell(
             when {
                 s.phase == Phase.FAILED -> spotifyErrorWords(s.message ?: getString(Res.string.spotify_import_failed_title))
-                r == null || (r.added == 0 && r.removed == 0) -> getString(Res.string.spotify_import_update_none)
-                else -> getString(Res.string.spotify_import_update_done, r.added, r.removed)
+                r == null || (r.added == 0 && r.missing == 0) -> getString(Res.string.spotify_import_update_none)
+                else -> getString(Res.string.plus_spotify_append_done, r.added, r.missing)
             },
         )
     }

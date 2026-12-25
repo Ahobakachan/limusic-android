@@ -1406,4 +1406,10 @@
     <string name="metadata_batch_album">Replace album</string>
     <string name="metadata_batch_year">Replace year</string>
     <string name="metadata_batch_queued">Queued batch saved to the linked computer.</string>
+    <string name="plus_spotify_append_done">Spotify: %1$d added, %2$d unresolved or unavailable</string>
+    <string name="plus_spotify_append_description">Limusic checks Spotify every few hours and appends missing confident matches. Your tracks and order are preserved.</string>
+    <string name="metadata_backup_export">Export metadata and covers</string>
+    <string name="metadata_backup_export_hint">Export the last verified copy. Restore this JSON in the PC version, then sync again.</string>
+    <string name="metadata_backup_ok">Backup saved</string>
+    <string name="metadata_backup_error">Could not save backup</string>
 </resources>

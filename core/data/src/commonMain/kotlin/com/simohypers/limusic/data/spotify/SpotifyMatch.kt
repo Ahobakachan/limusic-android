@@ -351,3 +351,9 @@ internal fun increasingRun(seq: List<Int>): BooleanArray {
     }
     return keep
 }
+
+/** Never remove or reorder existing occurrences. Only the first missing match is appended. */
+internal fun appendMissing(existing: List<String>, candidates: List<Pick>): List<Pick> {
+    val seen = existing.toHashSet()
+    return candidates.filter { seen.add(it.id) }
+}

@@ -79,4 +79,10 @@
     <string name="metadata_batch_album">Заменить альбом</string>
     <string name="metadata_batch_year">Заменить год</string>
     <string name="metadata_batch_queued">Пакет изменений отправлен в очередь на ПК.</string>
+    <string name="plus_spotify_append_done">Spotify: добавлено — %1$d, не сопоставлено или недоступно — %2$d</string>
+    <string name="plus_spotify_append_description">Limusic проверяет Spotify каждые несколько часов и дополняет плейлист совпавшими треками, сохраняя порядок и уже добавленные песни.</string>
+    <string name="metadata_backup_export">Экспорт метаданных и обложек</string>
+    <string name="metadata_backup_export_hint">Сохранить последнюю проверенную копию. Восстанови JSON в ПК-версии и синхронизируй снова.</string>
+    <string name="metadata_backup_ok">Резервная копия сохранена</string>
+    <string name="metadata_backup_error">Не удалось сохранить копию</string>
 </resources>

@@ -511,9 +511,10 @@ class SpotifyImport internal constructor(
 
     // --- the cache -------------------------------------------------------------------------------
 
-    private suspend fun cached(key: String): Answer? {
+    private suspend fun cached(key: String, refreshUncertain: Boolean = false): Answer? {
         val m = local.getImportMatch(key) ?: return null
         val tier = Tier.entries.firstOrNull { it.name.lowercase() == m.tier } ?: return null
+        if (refreshUncertain && !m.manual && tier != Tier.MATCHED) return null
         // A song YouTube Music didn't have a week ago may be there now.
         if (tier == Tier.MISSING && !m.manual && now() - m.updatedAt > MISSING_TTL) return null
         val pick = m.songJson?.let { runCatching { json.decodeFromString<Pick>(it) }.getOrNull() }
@@ -597,8 +598,9 @@ class SpotifyImport internal constructor(
         val todo = withJob(g) { j -> j.rows.withIndex().filter { it.value.tier == Tier.PENDING }.map { it.index to it.value } }.orEmpty()
         // Everything already known first, so a re-import fills in at once.
         val network = ArrayList<Pair<Int, Row>>()
+        val retryUncertain = withJob(g) { it.updateOf != null && !it.auto } == true
         for ((i, row) in todo) {
-            val a = cached(row.key)
+            val a = cached(row.key, refreshUncertain = retryUncertain)
             if (a != null) withJob(g) { it.resolve(i, a) } else network += i to row
         }
         emit(g, true)
@@ -906,12 +908,14 @@ class SpotifyImport internal constructor(
         g: Long?,
         playlistId: String,
         ids: List<String>,
+        expectedAccount: String? = null,
     ): List<Pair<String, String>> {
         val added = ArrayList<Pair<String, String>>()
         val todo = ArrayDeque(ids.chunked(100))
         while (todo.isNotEmpty()) {
             val piece = todo.removeFirst()
             beforeYoutube(g, write = true)
+            if (expectedAccount != null && account() != expectedAccount) throw Halt.Failed("signed_out")
             youTube
                 .addPlaylistItems(playlistId, piece)
                 .onSuccess { added += it }
@@ -1059,55 +1063,39 @@ class SpotifyImport internal constructor(
         return out
     }
 
-    /**
-     * Apply an update: append what is new on Spotify, take out what left it, then put the songs
-     * from Spotify in Spotify's order. Anything added here by hand stays where it is.
-     */
-    private suspend fun runUpdate(
-        g: Long,
-        playlistId: String,
-    ) {
+    /** Append missing confident matches only. Re-read the destination even if Spotify
+     * has not changed: a prior unresolved track or failed write may now be available.
+     * Existing occurrences and their manual order are never removed or moved. */
+    private suspend fun runUpdate(g: Long, playlistId: String) {
         val old = source(playlistId) ?: return finish(g, Phase.FAILED, "gone")
-        val (name, newKeys, songs, missing) =
-            withJob(g) { j ->
-                val l = j.lists[0]
-                val (songs, missing) = songsFor(j, l.keys)
-                Quad(l.name, l.keys, songs, missing)
-            } ?: return
-        // Same songs in the same order: nothing to ask YouTube.
-        if (newKeys == old.keys) return finish(g, Phase.DONE)
+        val plan = withJob(g) { j ->
+            val list = j.lists[0]
+            val picks = list.keys.map { k -> j.index[k]?.let { j.rows[it] } }
+            val confirmed = picks.mapNotNull { row -> row?.takeIf { it.tier == Tier.MATCHED }?.pick }
+            UpdatePlan(list.name, list.keys, confirmed, picks.count { it?.tier != Tier.MATCHED || it?.pick == null })
+        } ?: return
         try {
+            val accountBefore = if (isLocal(playlistId)) null else account()
+            if (!isLocal(playlistId) && (!loggedIn() || accountBefore == null || old.account != null && old.account != accountBefore))
+                throw Halt.Failed("signed_out")
             val current = currentRows(g, playlistId)
-            val have = current.map { it.first }.toHashSet()
-            val oldKeys = old.keys.toHashSet()
-            val kept = newKeys.toHashSet()
-            // New on Spotify and not here already, in Spotify's order.
-            val add =
-                withJob(g) { j ->
-                    val seen = HashSet<String>()
-                    newKeys
-                        .filter { it !in oldKeys }
-                        .mapNotNull { k -> j.index[k]?.let { j.rows[it] } }
-                        .filter { it.tier == Tier.MATCHED || it.tier == Tier.CHECK }
-                        .mapNotNull { it.pick }
-                        .filter { it.id !in have && seen.add(it.id) }
-                }.orEmpty()
-            // Gone from Spotify: their videos, unless a track still there maps to the same one.
-            val still = songs.map { it.id }.toHashSet()
-            val goneVideos =
-                old.keys
-                    .filter { it !in kept }
-                    .mapNotNull { local.getImportMatch(it)?.videoId }
-                    .filter { it !in still }
-                    .toHashSet()
-            val remove = current.filter { it.first in goneVideos }
-            val order = songs.map { it.id }
-            val added =
-                localRowId(playlistId)?.let { applyLocal(it, current, add, remove, order) }
-                    ?: applyAccount(g, canonical(playlistId), current, add, remove, order)
-            // Not `old`: the user may have flipped `auto` while this ran.
-            editSource(playlistId) { it.copy(keys = newKeys) }
-            val result = ListResult(ListKind.PLAYLIST, name, playlistId, isLocal(playlistId), added, missing, remove.size)
+            val add = appendMissing(current.map { it.first }, plan.songs)
+            val phoneId = localRowId(playlistId)
+            if (add.isNotEmpty()) {
+                if (phoneId != null) {
+                    appendLocal(phoneId, add)
+                } else {
+                    if (account() != accountBefore) throw Halt.Failed("signed_out")
+                    addAll(g, canonical(playlistId), add.map { it.id }, expectedAccount = accountBefore)
+                }
+            }
+            if (!isLocal(playlistId) && account() != accountBefore) throw Halt.Failed("signed_out")
+            val after = if (add.isEmpty()) current else currentRows(g, playlistId)
+            val have = after.map { it.first }.toHashSet()
+            val added = add.count { it.id in have }
+            val missing = plan.unresolved + add.size - added
+            editSource(playlistId) { it.copy(keys = plan.keys) }
+            val result = ListResult(ListKind.PLAYLIST, plan.name, playlistId, isLocal(playlistId), added, missing, 0)
             withJob(g) { it.results += result }
             finish(g, Phase.DONE)
         } catch (e: Exception) {
@@ -1115,77 +1103,25 @@ class SpotifyImport internal constructor(
         }
     }
 
-    private data class Quad(
-        val name: String,
-        val keys: List<String>,
-        val songs: List<Pick>,
-        val missing: Int,
-    )
+    private data class UpdatePlan(val name: String, val keys: List<String>, val songs: List<Pick>, val unresolved: Int)
 
-    private suspend fun applyLocal(
-        id: Long,
-        current: List<Pair<String, String>>,
-        add: List<Pick>,
-        remove: List<Pair<String, String>>,
-        order: List<String>,
-    ): Int {
-        val gone = remove.map { it.first }.toHashSet()
-        gone.forEach { local.deletePairSongLocalPlaylist(id, it) }
+    private suspend fun appendLocal(id: Long, candidates: List<Pick>) {
+        val rows = local.getAllPlaylistPairSongByPosition(id)
+        val add = appendMissing(rows.map { it.songId }, candidates)
         local.insertSongs(songEntities(add))
-        val rows = current.filter { it.first !in gone } + add.map { it.id to it.id }
+        val next = (rows.maxOfOrNull { it.position } ?: -1) + 1
         add.forEachIndexed { n, p ->
-            local.insertPairSongLocalPlaylist(
-                PairSongLocalPlaylist(playlistId = id, songId = p.id, position = rows.size - add.size + n),
-            )
+            local.insertPairSongLocalPlaylist(PairSongLocalPlaylist(playlistId = id, songId = p.id, position = next + n))
         }
-        val sorted = spotifyOrder(rows, order).map { it.first }
-        sorted.forEachIndexed { i, v -> local.editPositionOfSongInPlaylist(id, v, i) }
-        local.updateLocalPlaylistTracks(sorted, id)
-        return add.size
-    }
-
-    private suspend fun applyAccount(
-        g: Long,
-        playlistId: String,
-        current: List<Pair<String, String>>,
-        add: List<Pick>,
-        remove: List<Pair<String, String>>,
-        order: List<String>,
-    ): Int {
-        // A row without its handle can't be removed, and one bad entry would sink the whole batch.
-        val removable = remove.filter { it.second.isNotEmpty() }
-        if (removable.isNotEmpty()) {
-            beforeYoutube(g, write = true)
-            youTube.removePlaylistItems(playlistId, removable).getOrElse { throw haltFor(it) }
-        }
-        val added = addAll(g, playlistId, add.map { it.id })
-        // The playlist as it stands now, in YouTube's order: new rows went in at the end.
-        val goneHandles = removable.map { it.second }.toHashSet()
-        val rows = current.filter { it.second !in goneHandles } + added
-        // A row with no handle can't be moved, nor have anything moved in front of it.
-        if (rows.any { it.second.isEmpty() }) {
-            Logger.w(TAG, "a row has no handle, playlist left in its order")
-            return added.size
-        }
-        val known = rows.dropLast(added.size).map { it.second }
-        val steps = moves(known, spotifyOrder(rows, order).map { it.second })
-        if (steps.isNotEmpty()) {
-            beforeYoutube(g, write = true)
-            youTube.movePlaylistItems(playlistId, steps).onFailure { e ->
-                if (e is CancellationException || pushedBack(e)) throw haltFor(e)
-                // The songs are in, only out of order: not worth failing the update over.
-                Logger.w(TAG, "playlist not reordered: ${e.message}")
-            }
-        }
-        return added.size
+        local.updateLocalPlaylistTracks(local.getAllPlaylistPairSongByPosition(id).map { it.songId }, id)
     }
 
     // --- updating by itself ----------------------------------------------------------------------
 
     /**
      * One background pass (the periodic worker's): each playlist that follows its Spotify playlist
-     * and is due a check is read from Spotify; YouTube hears nothing unless it changed there, and
-     * then it is the same update as the button's, paced and budgeted like any other.
+     * and is due a check is read from Spotify; the destination is checked even when keys have not changed.
+     * It is the same append-only update as the button, paced and budgeted like any other.
      */
     suspend fun autoPass() {
         val due =
@@ -1220,7 +1156,7 @@ class SpotifyImport internal constructor(
                 }
             // Switched off, updated by hand or signed into another account while Spotify answered.
             val nowSrc = source(id)
-            if (nowSrc?.auto != true || nowSrc.keys != src.keys || (localId == null && account() != src.account) || listKeys(list) == src.keys) continue
+            if (nowSrc?.auto != true || nowSrc.keys != src.keys || (localId == null && account() != src.account)) continue
             val g = beginUpdate(id, list, auto = true) ?: return
             emit(g, true)
             try {

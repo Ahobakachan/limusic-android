@@ -63,4 +63,12 @@ class MetadataMirrorTest {
         kotlin.test.assertFalse(batch.copy(edits = listOf(first, batch)).valid())
         kotlin.test.assertFalse(batch.copy(edits = List(101) { first }).valid())
     }
+
+    @Test
+    fun portableBackupOmitsNulls() {
+        val snapshot = assertNotNull(parseMetadataSnapshot(raw))
+        val encoded = encodePortableMetadataBackup(snapshot)
+        kotlin.test.assertFalse(encoded.contains(":null"))
+        assertEquals(snapshot, parseMetadataSnapshot(encoded))
+    }
 }

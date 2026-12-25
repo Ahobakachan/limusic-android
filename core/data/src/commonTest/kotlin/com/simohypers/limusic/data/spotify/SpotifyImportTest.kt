@@ -353,4 +353,13 @@ class SpotifyImportTest {
         assertEquals(listOf("Rock" to 2, "Party" to 1), two.map { it.name to it.tracks.size })
         assertEquals("csv_columns", assertFailsWith<SpotifyError> { SpotifyReader.readFile("a,b\n1,2\n".toByteArray(), "x.csv") }.code)
     }
+
+    @Test
+    fun appendOnlyPreservesExistingAndDeduplicatesCandidates() {
+        val existing = listOf("B", "A", "B", "manual")
+        val candidates = listOf("A", "C", "B", "D", "C").map { Pick(it, it) }
+        assertEquals(listOf("C", "D"), appendMissing(existing, candidates).map { it.id })
+        assertEquals(listOf("B", "A", "B", "manual"), existing)
+        assertTrue(appendMissing(existing + listOf("C", "D"), candidates).isEmpty())
+    }
 }
