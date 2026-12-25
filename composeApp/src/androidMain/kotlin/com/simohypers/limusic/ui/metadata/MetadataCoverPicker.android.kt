@@ -22,34 +22,39 @@ actual fun rememberMetadataCoverPicker(onResult: (String?) -> Unit): () -> Unit 
         if (uri != null) scope.launch {
             val encoded = withContext(Dispatchers.IO) {
                 runCatching {
-                    val resolver = context.contentResolver
-                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                    resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-                    require(bounds.outWidth > 0 && bounds.outHeight > 0 && bounds.outWidth.toLong()*bounds.outHeight <= 64_000_000)
-                    var sample = 1
-                    while (maxOf(bounds.outWidth,bounds.outHeight)/sample > 1440) sample *= 2
-                    val bitmap = resolver.openInputStream(uri)?.use {
-                        BitmapFactory.decodeStream(it,null,BitmapFactory.Options().apply { inSampleSize=sample })
-                    } ?: error("Invalid image")
-                    try {
-                        val edge = minOf(bitmap.width,bitmap.height)
-                        val crop = Bitmap.createBitmap(bitmap,(bitmap.width-edge)/2,(bitmap.height-edge)/2,edge,edge)
-                        try {
-                            val size = minOf(720,edge)
-                            val scaled = Bitmap.createScaledBitmap(crop,size,size,true)
-                            try {
-                                val out = ByteArrayOutputStream()
-                                require(scaled.compress(Bitmap.CompressFormat.JPEG,88,out))
-                                val bytes=out.toByteArray()
-                                require(bytes.size <= 2*1024*1024)
-                                Base64.encodeToString(bytes,Base64.NO_WRAP)
-                            } finally { if (scaled !== crop) scaled.recycle() }
-                        } finally { if (crop !== bitmap) crop.recycle() }
-                    } finally { bitmap.recycle() }
+                    encodeMetadataCover { context.contentResolver.openInputStream(uri) }
                 }.getOrNull()
             }
             callback(encoded)
         }
     }
     return { launcher.launch("image/*") }
+}
+
+
+// Decode only bounded image dimensions; never trust a remote MIME type or extension.
+internal fun encodeMetadataCover(open: () -> java.io.InputStream?): String {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    open()?.use { BitmapFactory.decodeStream(it, null, bounds) }
+    require(bounds.outWidth > 0 && bounds.outHeight > 0 && bounds.outWidth.toLong() * bounds.outHeight <= 64_000_000)
+    var sample = 1
+    while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1440) sample *= 2
+    val bitmap = open()?.use {
+        BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
+    } ?: error("Invalid image")
+    try {
+        val edge = minOf(bitmap.width, bitmap.height)
+        val crop = Bitmap.createBitmap(bitmap, (bitmap.width-edge)/2, (bitmap.height-edge)/2, edge, edge)
+        try {
+            val size = minOf(720, edge)
+            val scaled = Bitmap.createScaledBitmap(crop, size, size, true)
+            try {
+                val out = ByteArrayOutputStream()
+                require(scaled.compress(Bitmap.CompressFormat.JPEG, 88, out))
+                val bytes = out.toByteArray()
+                require(bytes.size <= 2 * 1024 * 1024)
+                return Base64.encodeToString(bytes, Base64.NO_WRAP)
+            } finally { if (scaled !== crop) scaled.recycle() }
+        } finally { if (crop !== bitmap) crop.recycle() }
+    } finally { bitmap.recycle() }
 }

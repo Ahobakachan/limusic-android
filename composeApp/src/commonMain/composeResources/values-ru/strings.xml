@@ -66,4 +66,11 @@
     <string name="metadata_edit_artist_add">Добавить исполнителя</string>
     <string name="metadata_edit_artist_error">Не удалось найти исполнителей в YT Music.</string>
     <string name="metadata_edit_artist_empty">Ничего не найдено. Попробуйте другое имя.</string>
+    <string name="metadata_cover_yt">Найти обложки в YT Music</string>
+    <string name="metadata_cover_google">Найти обложки в Google Картинках</string>
+    <string name="metadata_cover_google_hint">Нажми и удерживай картинку для выбора. Поддерживаются миниатюры, размещённые на серверах Google.</string>
+    <string name="metadata_cover_use">Использовать изображение</string>
+    <string name="metadata_cover_error">Не удалось загрузить изображение. Выбери миниатюру Google или другую картинку.</string>
+    <string name="metadata_cover_empty">Обложки не найдены</string>
+    <string name="metadata_cover_search">Поиск изображений</string>
 </resources>

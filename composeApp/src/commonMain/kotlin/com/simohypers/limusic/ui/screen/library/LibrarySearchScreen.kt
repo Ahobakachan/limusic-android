@@ -1,5 +1,7 @@
 package com.simohypers.limusic.ui.screen.library
 
+import com.simohypers.limusic.ui.metadata.LocalMetadataMirror
+import com.simohypers.limusic.domain.data.model.metadata.displayArtists
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -134,6 +136,7 @@ fun LibrarySearchScreen(
 
     // Keyboards add a space after a picked suggestion.
     val query = searchQuery.trim()
+    val customTags = LocalMetadataMirror.current.tracks
     val wantsSongs = query.isNotEmpty() && selectedFilter.shows(LibrarySearchFilter.SONGS)
     // Keyed on songs too: a walk cut short by a page the Songs tab still had on its way picks up again.
     LaunchedEffect(wantsSongs, songs) { if (wantsSongs) viewModel.loadAllSongs() }
@@ -171,9 +174,13 @@ fun LibrarySearchScreen(
         }
 
         val foundSongs =
-            remember(songs, query) {
+            remember(songs, query, customTags) {
                 songs.data.orEmpty().filter { track ->
-                    track.title.contains(query, ignoreCase = true) ||
+                    val custom = customTags[track.videoId]
+                    custom?.title?.contains(query, ignoreCase = true) == true ||
+                        custom?.displayArtists()?.contains(query, ignoreCase = true) == true ||
+                        custom?.album?.contains(query, ignoreCase = true) == true ||
+                        track.title.contains(query, ignoreCase = true) ||
                         track.artists?.any { it.name.contains(query, ignoreCase = true) } == true ||
                         track.album?.name?.contains(query, ignoreCase = true) == true
                 }

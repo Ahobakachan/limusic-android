@@ -1393,4 +1393,11 @@
     <string name="metadata_edit_artist_add">Add artist</string>
     <string name="metadata_edit_artist_error">Could not search YT Music.</string>
     <string name="metadata_edit_artist_empty">No matching artists. Try another name.</string>
+    <string name="metadata_cover_yt">Find covers in YT Music</string>
+    <string name="metadata_cover_google">Find covers in Google Images</string>
+    <string name="metadata_cover_google_hint">Long-press a Google image to select it. Only Google-hosted image previews are supported.</string>
+    <string name="metadata_cover_use">Use this image</string>
+    <string name="metadata_cover_error">Could not load the image. Choose a Google-hosted thumbnail or another image.</string>
+    <string name="metadata_cover_empty">No covers found</string>
+    <string name="metadata_cover_search">Search images</string>
 </resources>

@@ -1514,7 +1514,7 @@ fun SleepTimerBottomSheet(
             onDismiss()
         }
         Text(stringResource(Res.string.sleep_timer_hint), style = typo().bodySmall, color = colors.subtitle)
-        listOf(5, 10, 15, 30, 45, 60).chunked(3).forEach { row ->
+        listOf(5, 10, 15, 30, 45, 60, 90).chunked(3).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { m ->
                     val label = if (m == 60) stringResource(Res.string.sleep_timer_hour) else stringResource(Res.string.sleep_timer_minutes, m)

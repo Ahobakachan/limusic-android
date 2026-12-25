@@ -7,6 +7,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
+import kotlin.io.encoding.Base64
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.simohypers.limusic.domain.data.model.metadata.*
 import com.simohypers.limusic.domain.manager.DataStoreManager
@@ -53,6 +56,7 @@ fun MetadataEditDialog(seed: MetadataEditSeed, store: DataStoreManager, onDismis
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
     var selectedCover by remember { mutableStateOf<String?>(null) }
+    var coverMode by remember { mutableStateOf<String?>(null) }
     val ready = metadataSelectedSource(source) && (baseline == null || baseline?.source == source) &&
         (pending == null || pending.status == "applied")
     val scope = rememberCoroutineScope()
@@ -139,7 +143,13 @@ fun MetadataEditDialog(seed: MetadataEditSeed, store: DataStoreManager, onDismis
                 TextButton(enabled = ready && !busy && base != null, onClick = { queue(MetadataMutation("tags",seed.id,base = base)) }) { Text(stringResource(Res.string.metadata_edit_reset)) }
                 HorizontalDivider()
                 TextButton(enabled = !busy, onClick = picker) { Text(stringResource(Res.string.metadata_edit_choose_cover)) }
+                TextButton(enabled = !busy, onClick = { coverMode = "yt" }) { Text(stringResource(Res.string.metadata_cover_yt)) }
+                TextButton(enabled = !busy, onClick = { coverMode = "google" }) { Text(stringResource(Res.string.metadata_cover_google)) }
                 if (selectedCover != null) {
+                    val bytes = remember(selectedCover) { selectedCover?.let { runCatching { Base64.decode(it) }.getOrNull() } }
+                    AsyncImage(bytes, contentDescription = stringResource(Res.string.metadata_edit_choose_cover),
+                        contentScale = ContentScale.Crop, modifier = Modifier.size(120.dp))
+
                     TextButton(enabled = ready && !busy, onClick = { queue(MetadataMutation("artwork",seed.id,baseHash=baseHash,jpeg=selectedCover)) }) { Text(stringResource(Res.string.metadata_edit_send_cover)) }
                 }
                 TextButton(enabled = ready && !busy && baseHash != null, onClick = { queue(MetadataMutation("artwork",seed.id,baseHash=baseHash)) }) { Text(stringResource(Res.string.metadata_edit_remove_cover)) }
@@ -162,6 +172,13 @@ fun MetadataEditDialog(seed: MetadataEditSeed, store: DataStoreManager, onDismis
         },
         dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text(stringResource(Res.string.metadata_edit_cancel)) } },
     )
+    val coverQuery = listOf(title, credits.joinToString(" ") { it.text }, album).filter { it.isNotBlank() }.joinToString(" ")
+    if (coverMode == "yt") MetadataCatalogCoverPicker(coverQuery, { coverMode = null }) {
+        selectedCover = it; error = false; coverMode = null
+    }
+    if (coverMode == "google") MetadataGoogleCoverPicker(coverQuery, { coverMode = null }) {
+        selectedCover = it; error = false; coverMode = null
+    }
     bindingIndex?.let { index ->
         credits.getOrNull(index)?.let { credit ->
             MetadataArtistPicker(query = credit.text, onDismiss = { bindingIndex = null }) { selected ->
