@@ -30,6 +30,8 @@ import com.simohypers.limusic.domain.repository.collectionDownload
 import com.simohypers.limusic.domain.utils.PlaylistSort
 import com.simohypers.limusic.domain.utils.PlaylistSortMenu
 import com.simohypers.limusic.domain.utils.Resource
+import com.simohypers.limusic.domain.utils.LocalResource
+import com.simohypers.limusic.domain.data.model.metadata.metadataVideoId
 import com.simohypers.limusic.domain.utils.isRadioPlaylistId
 import com.simohypers.limusic.domain.utils.toListVideoId
 import com.simohypers.limusic.domain.utils.toPlaylistEntity
@@ -54,6 +56,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.lastOrNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -62,6 +65,8 @@ import kotlinx.coroutines.flow.singleOrNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import limusic.composeapp.generated.resources.plus_repair_saved
+import limusic.composeapp.generated.resources.plus_repair_failed
 import limusic.composeapp.generated.resources.plus_move_saved
 import limusic.composeapp.generated.resources.plus_move_failed
 import limusic.composeapp.generated.resources.loading_playlist
@@ -1000,6 +1005,67 @@ class PlaylistViewModel(
             } catch (_: Exception) {
                 if (playlistId == id && account != null && moveAccount() == account) {
                     makeToast(getString(Res.string.plus_move_failed))
+                }
+            } finally {
+                _movingTracks.value = false
+                if (!success && playlistId == id && account != null && moveAccount() == account) refresh()
+                onDone(success)
+            }
+        }
+    }
+
+    /** Add and position the replacement first. Never remove the original until the entire
+     * account playlist confirms the new occurrence immediately before it. */
+    fun replacePlaylistTrack(original: Track, replacement: String, onDone: (Boolean) -> Unit) {
+        if (_movingTracks.value || !canMoveTracks() || !metadataVideoId(replacement) || replacement == original.videoId ||
+            original.setVideoId.isNullOrBlank() || _tracks.value.any { it.videoId == replacement }) {
+            viewModelScope.launch { makeToast(getString(Res.string.plus_repair_failed)) }
+            onDone(false); return
+        }
+        val id = playlistId
+        val revision = mutationRevision
+        val snapshot = _tracks.value.map { it.setVideoId.orEmpty() }
+        val target = original.setVideoId.orEmpty()
+        if (target !in snapshot) { viewModelScope.launch { makeToast(getString(Res.string.plus_repair_failed)) }; onDone(false); return }
+        _movingTracks.value = true
+        viewModelScope.launch {
+            var success = false
+            var account: List<String>? = null
+            try {
+                val captured = moveAccount()
+                account = captured
+                check(captured.last().isNotBlank())
+                suspend fun guard() {
+                    check(playlistId == id && mutationRevision == revision &&
+                        canMoveTracks() && moveAccount() == captured)
+                }
+                var actual = readManualPlaylist(id, ::guard)
+                check(actual.tracks.map { it.setVideoId.orEmpty() } == snapshot)
+                check(actual.tracks.none { it.videoId == replacement })
+                check(actual.tracks.any { it.setVideoId == target && it.videoId == original.videoId })
+                guard()
+                check(localPlaylistRepository.addYouTubePlaylistItem(id, replacement).lastOrNull() is LocalResource.Success)
+                actual = readManualPlaylist(id, ::guard)
+                val added = actual.tracks.singleOrNull { it.videoId == replacement }?.setVideoId ?: error("No new occurrence")
+                check(added !in snapshot && actual.tracks.map { it.setVideoId.orEmpty() } == snapshot + added)
+                guard()
+                check(playlistRepository.movePlaylistOccurrence(id, added, target))
+                val placed = snapshot.toMutableList().apply { add(indexOf(target), added) }
+                actual = readManualPlaylist(id, ::guard)
+                check(actual.tracks.map { it.setVideoId.orEmpty() } == placed)
+                guard()
+                check(playlistRepository.removePlaylistItems(id, listOf(original.videoId to target)))
+                actual = readManualPlaylist(id, ::guard)
+                check(actual.tracks.map { it.setVideoId.orEmpty() } == placed.filterNot { it == target })
+                guard()
+                mutationRevision++
+                applyLoadedPlaylist(actual to null, useMenuDefaultSort = true)
+                success = true
+                makeToast(getString(Res.string.plus_repair_saved))
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) {
+                if (playlistId == id && account != null && moveAccount() == account) {
+                    makeToast(getString(Res.string.plus_repair_failed))
                 }
             } finally {
                 _movingTracks.value = false

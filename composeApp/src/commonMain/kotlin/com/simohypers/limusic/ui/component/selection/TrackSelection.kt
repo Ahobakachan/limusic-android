@@ -4,6 +4,7 @@ import com.simohypers.limusic.ui.theme.rounded
 import com.simohypers.limusic.ui.metadata.BatchMetadataEditDialog
 import com.simohypers.limusic.domain.data.model.metadata.metadataVideoId
 import limusic.composeapp.generated.resources.metadata_batch_title
+import limusic.composeapp.generated.resources.plus_repair_title
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
@@ -232,6 +233,7 @@ fun TrackSelectionBar(
     exceptLocalId: Long? = null,
     onMove: ((List<Track>) -> Unit)? = null,
     moving: Boolean = false,
+    onRepair: ((Track) -> Unit)? = null,
 ) {
     val sharedViewModel: SharedViewModel = koinInject()
     val selectionViewModel: SongSelectionViewModel = koinViewModel()
@@ -413,6 +415,12 @@ fun TrackSelectionBar(
                             }
                         }
                     }
+                }
+            }
+            if (onRepair != null && selection.count == 1) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp), horizontalArrangement = Arrangement.Center) {
+                    BarButton(text = stringResource(Res.string.plus_repair_title),
+                        enabled = !blocked && complete, onClick = { selection.tracks(rows).singleOrNull()?.let(onRepair) })
                 }
             }
             if (selection.count > 1) {

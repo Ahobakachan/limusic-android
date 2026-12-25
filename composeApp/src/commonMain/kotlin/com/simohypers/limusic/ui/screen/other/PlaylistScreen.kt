@@ -1,6 +1,8 @@
 package com.simohypers.limusic.ui.screen.other
 
 import com.simohypers.limusic.domain.data.model.metadata.displayArtists
+import com.simohypers.limusic.ui.metadata.PlaylistRepairDialog
+import limusic.composeapp.generated.resources.plus_repair_title
 import com.simohypers.limusic.domain.utils.Ai
 import com.simohypers.limusic.ui.component.AiFoldLine
 import com.simohypers.limusic.ui.component.aiFilter
@@ -179,6 +181,7 @@ fun PlaylistScreen(
     val removed by viewModel.removed.collectAsStateWithLifecycle()
     val movingTracks by viewModel.movingTracks.collectAsStateWithLifecycle()
     var movePicked by remember(id) { mutableStateOf<List<Track>?>(null) }
+    var repairTrack by remember(id) { mutableStateOf<Track?>(null) }
     var movePosition by remember(id) { mutableStateOf("1") }
 
     var showSearchBar by rememberSaveable { mutableStateOf(false) }
@@ -499,7 +502,13 @@ fun PlaylistScreen(
                                     onLongClick = { selection.start(key, item) },
                                     onSelectToggle = { selection.toggle(key, item) },
                                     rightView =
-                                        if (item.addedByAvatars.isNotEmpty()) {
+                                        if (!item.isAvailable && data.owned && !data.isRadio && data.id.removePrefix("VL") != "LM" &&
+                                            sortState.sort == PlaylistSort.DEFAULT && !sortState.desc && !sortState.resorting &&
+                                            tracksListState == ListState.PAGINATION_EXHAUST && !selection.active) {
+                                            { TextButton(enabled = !movingTracks, onClick = { repairTrack = item }) {
+                                                Text(stringResource(Res.string.plus_repair_title), maxLines = 1)
+                                            } }
+                                        } else if (item.addedByAvatars.isNotEmpty()) {
                                             {
                                                 val desc = item.addedBy?.let { stringResource(Res.string.added_by, it) }
                                                 Row(
@@ -697,6 +706,10 @@ fun PlaylistScreen(
                     loadRest = { viewModel.getFullTracks {} },
                     from = data.title,
                     moving = movingTracks,
+                    onRepair = if (data.owned && !data.isRadio && data.id.removePrefix("VL") != "LM" &&
+                        sortState.sort == PlaylistSort.DEFAULT && !sortState.desc && !sortState.resorting &&
+                        tracksListState == ListState.PAGINATION_EXHAUST
+                    ) { track -> repairTrack = track } else null,
                     onMove = if (data.owned && !data.isRadio && data.id.removePrefix("VL") != "LM" &&
                         sortState.sort == PlaylistSort.DEFAULT && !sortState.desc && !sortState.resorting &&
                         (!showSearchBar || query.isBlank()) && !folding
@@ -715,6 +728,17 @@ fun PlaylistScreen(
                             null
                         },
                 )
+                repairTrack?.let { original ->
+                    PlaylistRepairDialog(original, tracks.map { it.videoId }.toSet(), onDismiss = { repairTrack = null }) { replacement ->
+                        repairTrack = null
+                        viewModel.replacePlaylistTrack(original, replacement) { success ->
+                            if (success) {
+                                selection.clear()
+                                sharedViewModel.youTubePlaylistsChanged()
+                            }
+                        }
+                    }
+                }
                 movePicked?.let { picked ->
                     val max = (tracks.size - picked.size + 1).coerceAtLeast(1)
                     val destination = movePosition.toIntOrNull()

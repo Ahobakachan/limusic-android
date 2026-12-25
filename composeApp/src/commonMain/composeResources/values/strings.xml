@@ -1412,4 +1412,12 @@
     <string name="metadata_backup_export_hint">Export the last verified copy. Restore this JSON in the PC version, then sync again.</string>
     <string name="metadata_backup_ok">Backup saved</string>
     <string name="metadata_backup_error">Could not save backup</string>
+    <string name="plus_repair_title">Find replacement</string>
+    <string name="plus_repair_hint">Compare the original and new track. The original is removed only after the new entry has been verified.</string>
+    <string name="plus_repair_original">Original: %1$s · %2$s</string>
+    <string name="plus_repair_confirm">Replace selected track</string>
+    <string name="plus_repair_saved">Replacement saved</string>
+    <string name="plus_repair_failed">Replacement stopped. Playlist was reloaded; the new track may have been added but the original is removed only after verification.</string>
+    <string name="plus_repair_duplicate">Already in playlist</string>
+    <string name="plus_repair_empty">No matching tracks found.</string>
 </resources>

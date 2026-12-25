@@ -85,4 +85,12 @@
     <string name="metadata_backup_export_hint">Сохранить последнюю проверенную копию. Восстанови JSON в ПК-версии и синхронизируй снова.</string>
     <string name="metadata_backup_ok">Резервная копия сохранена</string>
     <string name="metadata_backup_error">Не удалось сохранить копию</string>
+    <string name="plus_repair_title">Найти замену</string>
+    <string name="plus_repair_hint">Сравни оригинал и новый трек. Оригинал удаляется только после проверки новой записи.</string>
+    <string name="plus_repair_original">Оригинал: %1$s · %2$s</string>
+    <string name="plus_repair_confirm">Заменить выбранный трек</string>
+    <string name="plus_repair_saved">Замена сохранена</string>
+    <string name="plus_repair_failed">Замена прервана. Плейлист перечитан; новый трек мог быть добавлен, оригинал удаляется только после проверки.</string>
+    <string name="plus_repair_duplicate">Уже в плейлисте</string>
+    <string name="plus_repair_empty">Подходящие треки не найдены.</string>
 </resources>
