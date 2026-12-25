@@ -402,7 +402,7 @@ class LibraryViewModel(
         }
 
     suspend fun searchPlaylistTracks(id: String): List<Track>? {
-        val page = playlistRepository.getPlaylistData(id, getString(Res.string.view_count)).firstOrNull()?.data ?: return null
+        val page = playlistRepository.getPlaylistData(id, getString(Res.string.view_count)).firstOrNull { it !is LocalResource.Loading }?.data ?: return null
         val tracks = page.first.tracks.toMutableList()
         val seen = mutableSetOf<String>()
         var token = page.second
