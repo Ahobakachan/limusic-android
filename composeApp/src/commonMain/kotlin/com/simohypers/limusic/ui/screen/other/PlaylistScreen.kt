@@ -219,6 +219,24 @@ fun PlaylistScreen(
             }
         }
 
+
+    var requested by rememberSaveable(id) {
+        mutableStateOf(navController.currentBackStackEntry?.savedStateHandle?.remove<String>("libraryTrack"))
+    }
+    val requestedIndex = if (requested == null) -1 else shownRows.indexOfFirst { it.second.videoId == requested }
+    LaunchedEffect(requested, uiState.data?.id) {
+        if (requested != null && uiState.data?.id == id && requestedIndex < 0) viewModel.getFullTracks {}
+    }
+    LaunchedEffect(requested, rows, folding) {
+        if (requested != null && folding && requestedIndex < 0 && rows.any { it.second.videoId == requested }) viewModel.showAi()
+    }
+    LaunchedEffect(requestedIndex, requested) {
+        if (requestedIndex < 0) return@LaunchedEffect
+        // Both playlist layouts have one header. Leave room for the floating toolbar.
+        lazyState.scrollToItem(requestedIndex + 1, -lazyState.layoutInfo.viewportSize.height / 3)
+        kotlinx.coroutines.delay(2400)
+        requested = null
+    }
     LaunchedEffect(uiState) {
         Logger.d(tag, "uiState hash: ${uiState.hashCode()}")
         Logger.d(tag, "uiState data: ${uiState.data}")
@@ -480,7 +498,7 @@ fun PlaylistScreen(
                             val (key, item) = row
                             // Wrapped: SongFullWidthItems puts its modifier on two nodes. Dimmed while
                             // YouTube re-sorts, or picking a sort looks like it did nothing.
-                            Column(Modifier.animateItem().alpha(if (sortState.resorting) 0.5f else 1f)) {
+                            Column(Modifier.animateItem().then(if (index == requestedIndex) Modifier.background(MaterialTheme.colorScheme.primaryContainer) else Modifier).alpha(if (sortState.resorting) 0.5f else 1f)) {
                                 SongFullWidthItems(
                                     isPlaying = playingTrack?.videoId == item.videoId && isPlaying,
                                     track = item,

@@ -1,5 +1,8 @@
 package com.simohypers.limusic.viewModel
 
+import kotlinx.coroutines.flow.firstOrNull
+import limusic.composeapp.generated.resources.view_count
+
 import com.simohypers.limusic.domain.data.entities.NotificationEntity
 import androidx.lifecycle.viewModelScope
 import com.simohypers.limusic.common.Config
@@ -389,8 +392,29 @@ class LibraryViewModel(
     }
 
     // ponytail: the queue is the songs loaded so far; it does not page further on its own.
-    fun playSong(videoId: String) {
-        val list = _songs.value.data ?: return
+    fun playSong(videoId: String) = playSearchSong(videoId, _songs.value.data.orEmpty())
+
+    suspend fun searchDownloads() = songRepository.getDownloadedSongs().first().orEmpty().map { it.toTrack() }
+
+    suspend fun cachedSearchTracks(ids: List<String>) =
+        ids.distinct().chunked(500).flatMap { batch ->
+            songRepository.getSongsByListVideoId(batch).first().map { it.toTrack() }
+        }
+
+    suspend fun searchPlaylistTracks(id: String): List<Track>? {
+        val page = playlistRepository.getPlaylistData(id, getString(Res.string.view_count)).firstOrNull()?.data ?: return null
+        val tracks = page.first.tracks.toMutableList()
+        val seen = mutableSetOf<String>()
+        var token = page.second
+        while (!token.isNullOrEmpty() && seen.add(token)) {
+            val more = songRepository.getContinueTrack(id, token, fromPlaylist = true).firstOrNull() ?: break
+            tracks.addAll(more.first ?: break)
+            token = more.second
+        }
+        return tracks
+    }
+
+    fun playSearchSong(videoId: String, list: List<Track>) {
         val track = list.find { it.videoId == videoId } ?: return
         setQueueData(
             QueueData.Data(

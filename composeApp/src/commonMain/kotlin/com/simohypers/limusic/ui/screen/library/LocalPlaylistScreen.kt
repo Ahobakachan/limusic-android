@@ -376,6 +376,18 @@ fun LocalPlaylistScreen(
     }
     val reorderGesture = remember { ReorderGesture() }
 //    Box {
+    var requested by rememberSaveable(id) {
+        mutableStateOf(navController.currentBackStackEntry?.savedStateHandle?.remove<String>("libraryTrack"))
+    }
+    val requestedIndex = if (requested == null) -1 else tracks.orEmpty().indexOfFirst { it.first.videoId == requested }
+    LaunchedEffect(requestedIndex, requested) {
+        if (requestedIndex < 0) return@LaunchedEffect
+        // Both playlist layouts have one header. Leave room for the floating toolbar.
+        lazyState.scrollToItem(requestedIndex + 1, -lazyState.layoutInfo.viewportSize.height / 3)
+        kotlinx.coroutines.delay(2400)
+        requested = null
+    }
+
     LazyColumn(
         modifier =
             Modifier
@@ -694,7 +706,7 @@ fun LocalPlaylistScreen(
                     // No long press while reordering: that gesture already belongs to drag.
                     onLongClick = if (changingOrder) null else ({ selection.start(rowKey(item.videoId), item.toTrack()) }),
                     onSelectToggle = { selection.toggle(rowKey(item.videoId), item.toTrack()) },
-                    modifier = mod,
+                    modifier = if (index == requestedIndex) mod.background(MaterialTheme.colorScheme.primaryContainer) else mod,
                     padding = PaddingValues(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
                 )
             }

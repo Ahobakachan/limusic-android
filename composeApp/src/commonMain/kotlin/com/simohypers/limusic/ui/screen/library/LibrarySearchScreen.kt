@@ -1,5 +1,13 @@
 package com.simohypers.limusic.ui.screen.library
 
+import androidx.compose.foundation.clickable
+import com.simohypers.limusic.domain.data.model.browse.album.Track
+import com.simohypers.limusic.viewModel.trackIds
+import limusic.composeapp.generated.resources.library_downloads
+import limusic.composeapp.generated.resources.youtube_liked_music
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+
 import com.simohypers.limusic.ui.metadata.LocalMetadataMirror
 import com.simohypers.limusic.domain.data.model.metadata.displayArtists
 import androidx.compose.animation.AnimatedContent
@@ -130,14 +138,56 @@ fun LibrarySearchScreen(
     val savedPlaylists by viewModel.savedPlaylists.collectAsStateWithLifecycle()
     val favoritePodcasts by viewModel.favoritePodcasts.collectAsStateWithLifecycle()
     val createdPlaylists by sharedViewModel.createdPlaylists.collectAsStateWithLifecycle()
+    val downloaded by viewModel.downloadedPlaylist.collectAsStateWithLifecycle()
     val nowPlaying by viewModel.nowPlayingVideoId.collectAsStateWithLifecycle()
 
-    LaunchedEffect(Unit) { viewModel.loadAllLibraryData() }
+    LaunchedEffect(Unit) {
+        viewModel.loadAllLibraryData()
+        if (downloaded.data == null) viewModel.getDownloadedPlaylist()
+    }
 
     // Keyboards add a space after a picked suggestion.
     val query = searchQuery.trim()
     val customTags = LocalMetadataMirror.current.tracks
     val wantsSongs = query.isNotEmpty() && selectedFilter.shows(LibrarySearchFilter.SONGS)
+    val likedTitle = stringResource(Res.string.youtube_liked_music)
+    val lists = remember(loggedIn, yourLocalPlaylist, youTubePlaylist, createdPlaylists, savedPlaylists, downloaded, likedTitle) {
+        buildList<PlaylistType> {
+            addAll(libraryPlaylists(loggedIn, yourLocalPlaylist.data.orEmpty(), youTubePlaylist.data.orEmpty(), createdPlaylists, savedPlaylists))
+            addAll(downloaded.data.orEmpty().filter { it is LocalPlaylistEntity || it is PlaylistEntity })
+            if (loggedIn) add(PlaylistEntity(id = "LM", title = likedTitle))
+        }.distinctBy { it.searchKey() }
+    }
+    // A search session owns its index. Typing more characters never restarts the network walk.
+    var indexed by remember(loggedIn, lists) { mutableStateOf<Map<PlaylistType, List<Track>>>(emptyMap()) }
+    var downloads by remember(loggedIn) { mutableStateOf<List<Track>>(emptyList()) }
+    LaunchedEffect(wantsSongs, lists, loggedIn) {
+        if (!wantsSongs) return@LaunchedEffect
+        delay(300)
+        downloads = readSource { viewModel.searchDownloads() }.orEmpty()
+        for (list in lists) {
+            if (list in indexed) continue
+            val remote = if (loggedIn && list !is LocalPlaylistEntity) {
+                readSource { viewModel.searchPlaylistTracks(list.playlistBrowseId().removePrefix("VL")) }
+            } else null
+            val tracks = remote ?: readSource { viewModel.cachedSearchTracks(list.trackIds()) }.orEmpty()
+            indexed = indexed + (list to tracks.distinctBy { it.videoId })
+        }
+    }
+    val libraryIds = remember(songs) { songs.data.orEmpty().mapTo(hashSetOf()) { it.videoId } }
+    val downloadIds = remember(downloads) { downloads.mapTo(hashSetOf()) { it.videoId } }
+    val sources = remember(indexed) {
+        indexed.flatMap { (list, tracks) -> tracks.map { it.videoId to list } }.groupBy({ it.first }, { it.second })
+    }
+    val catalog = remember(songs, indexed, downloads, wantsSongs) {
+        buildList<Track> {
+            addAll(songs.data.orEmpty())
+            if (wantsSongs) {
+                addAll(downloads)
+                indexed.values.forEach { addAll(it) }
+            }
+        }.filter { it.videoId.isNotBlank() }.distinctBy { it.videoId }
+    }
     // Keyed on songs too: a walk cut short by a page the Songs tab still had on its way picks up again.
     LaunchedEffect(wantsSongs, songs) { if (wantsSongs) viewModel.loadAllSongs() }
 
@@ -174,8 +224,8 @@ fun LibrarySearchScreen(
         }
 
         val foundSongs =
-            remember(songs, query, customTags) {
-                songs.data.orEmpty().filter { track ->
+            remember(catalog, query, customTags) {
+                catalog.filter { track ->
                     val custom = customTags[track.videoId]
                     custom?.title?.contains(query, ignoreCase = true) == true ||
                         custom?.displayArtists()?.contains(query, ignoreCase = true) == true ||
@@ -240,12 +290,33 @@ fun LibrarySearchScreen(
                                 }
                             }
                             items(foundSongs.take(cap), key = { "song_${it.videoId}" }) { track ->
-                                SongFullWidthItems(
-                                    track = track,
-                                    isPlaying = track.videoId == nowPlaying,
-                                    modifier = Modifier.animateItem(),
-                                    onClickListener = { videoId -> viewModel.playSong(videoId) },
-                                )
+                                Column(Modifier.animateItem()) {
+                                    SongFullWidthItems(
+                                        track = track,
+                                        isPlaying = track.videoId == nowPlaying,
+                                        onClickListener = { videoId -> viewModel.playSearchSong(videoId, foundSongs) },
+                                    )
+                                    if (query.isNotEmpty()) {
+                                        val labels = buildList {
+                                            if (track.videoId in libraryIds) add(if (loggedIn) stringResource(Res.string.songs) else likedTitle)
+                                            if (track.videoId in downloadIds) add(stringResource(Res.string.library_downloads))
+                                        }
+                                        if (labels.isNotEmpty()) Text(labels.joinToString(" · "), Modifier.padding(start = 16.dp), style = MaterialTheme.typography.bodySmall)
+                                        sources[track.videoId].orEmpty().forEach { list ->
+                                            Text(
+                                                list.playlistTitle(),
+                                                modifier = Modifier.clickable {
+                                                    val before = navController.currentBackStackEntry
+                                                    navController.openLibraryItem(list)
+                                                    navController.currentBackStackEntry?.takeIf { it != before }
+                                                        ?.savedStateHandle?.set("libraryTrack", track.videoId)
+                                                }.padding(horizontal = 16.dp, vertical = 10.dp),
+                                                color = MaterialTheme.colorScheme.primary,
+                                                style = MaterialTheme.typography.labelLarge,
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
 
@@ -336,6 +407,18 @@ private fun CenteredNote(
         Text(text = text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
+
+private fun PlaylistType.searchKey() =
+    if (this is LocalPlaylistEntity) "local:$id" else "yt:" + playlistBrowseId().removePrefix("VL")
+
+private suspend fun readSource(block: suspend () -> List<Track>?): List<Track>? =
+    try {
+        block()
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
+    }
 
 private fun PlaylistType.playlistTitle(): String =
     when (this) {
