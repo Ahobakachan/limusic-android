@@ -125,7 +125,7 @@ fun LibrarySearchScreen(
 ) {
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedFilter by rememberSaveable(initialFilter) {
-        mutableStateOf(initialFilter?.let { LibraryChipType.fromStringValue(it) }?.toSearchFilter() ?: LibrarySearchFilter.ALL)
+        mutableStateOf(LibrarySearchFilter.ALL)
     }
 
     val loggedIn by viewModel.youtubeLoggedIn.collectAsStateWithLifecycle(initialValue = false)
@@ -161,17 +161,29 @@ fun LibrarySearchScreen(
     // A search session owns its index. Typing more characters never restarts the network walk.
     var indexed by remember(loggedIn, lists) { mutableStateOf<Map<PlaylistType, List<Track>>>(emptyMap()) }
     var downloads by remember(loggedIn) { mutableStateOf<List<Track>>(emptyList()) }
+    var indexing by remember(wantsSongs, lists, loggedIn) { mutableStateOf(wantsSongs) }
     LaunchedEffect(wantsSongs, lists, loggedIn) {
         if (!wantsSongs) return@LaunchedEffect
-        delay(300)
-        downloads = readSource { viewModel.searchDownloads() }.orEmpty()
-        for (list in lists) {
-            if (list in indexed) continue
-            val remote = if (loggedIn && list !is LocalPlaylistEntity) {
-                readSource { viewModel.searchPlaylistTracks(list.playlistBrowseId().removePrefix("VL")) }
-            } else null
-            val tracks = remote ?: readSource { viewModel.cachedSearchTracks(list.trackIds()) }.orEmpty()
-            indexed = indexed + (list to tracks.distinctBy { it.videoId })
+        try {
+            delay(300)
+            downloads = readSource { viewModel.searchDownloads() }.orEmpty()
+            for (list in lists) {
+                if (list in indexed) continue
+                val ids = list.trackIds()
+                if (ids.isEmpty()) continue
+                val cached = readSource { viewModel.cachedSearchTracks(ids) }.orEmpty()
+                if (cached.isNotEmpty()) indexed = indexed + (list to cached)
+            }
+            if (loggedIn) {
+                for (list in lists) {
+                    if (list is LocalPlaylistEntity) continue
+                    val id = list.playlistBrowseId().removePrefix("VL")
+                    val remote = readSource { viewModel.searchPlaylistTracks(id) } ?: continue
+                    indexed = indexed + (list to remote.distinctBy { it.videoId })
+                }
+            }
+        } finally {
+            indexing = false
         }
     }
     val libraryIds = remember(songs) { songs.data.orEmpty().mapTo(hashSetOf()) { it.videoId } }
@@ -225,14 +237,21 @@ fun LibrarySearchScreen(
 
         val matchingTracks =
             remember(catalog, query, customTags) {
+                fun normalize(value: String) = value.lowercase().let { lower ->
+                    buildString { for (c in lower) append(if (c.isLetterOrDigit()) c else ' ') }
+                }
+                val terms = normalize(query).split(' ').filter { it.isNotBlank() }
                 catalog.filter { track ->
                     val custom = customTags[track.videoId]
-                    custom?.title?.contains(query, ignoreCase = true) == true ||
-                        custom?.displayArtists()?.contains(query, ignoreCase = true) == true ||
-                        custom?.album?.contains(query, ignoreCase = true) == true ||
-                        track.title.contains(query, ignoreCase = true) ||
-                        track.artists?.any { it.name.contains(query, ignoreCase = true) } == true ||
-                        track.album?.name?.contains(query, ignoreCase = true) == true
+                    val fields = listOfNotNull(
+                        custom?.title, custom?.displayArtists(), custom?.album,
+                        track.title, track.artists?.joinToString(" ") { it.name }, track.album?.name,
+                    ).joinToString(" ")
+                    if (terms.isEmpty()) fields.contains(query, ignoreCase = true)
+                    else {
+                        val normalized = normalize(fields)
+                        terms.all { normalized.contains(it) }
+                    }
                 }
             }
         val grouped = remember(matchingTracks, downloadIds, wantsSongs) {
@@ -264,7 +283,7 @@ fun LibrarySearchScreen(
                 (filter.shows(LibrarySearchFilter.ARTISTS) && foundArtists.isNotEmpty()) ||
                 (filter.shows(LibrarySearchFilter.PLAYLISTS) && foundPlaylists.isNotEmpty()) ||
                 (filter.shows(LibrarySearchFilter.ALBUMS) && foundAlbums.isNotEmpty())
-        val loading = listOf(songs, albums, artists, yourLocalPlaylist).any { it is LocalResource.Loading }
+        val loading = indexing || (wantsSongs && loggedIn && youTubePlaylist is LocalResource.Loading) || listOf(songs, albums, artists, yourLocalPlaylist).any { it is LocalResource.Loading }
 
         AnimatedContent(
             targetState = SearchState(filter, loading = loading && !hasResults, hasResults = hasResults),
@@ -422,7 +441,7 @@ private fun PlaylistType.searchKey() =
 
 private suspend fun readSource(block: suspend () -> List<Track>?): List<Track>? =
     try {
-        block()
+        kotlinx.coroutines.withTimeoutOrNull(30000L) { block() }
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (_: Exception) {
