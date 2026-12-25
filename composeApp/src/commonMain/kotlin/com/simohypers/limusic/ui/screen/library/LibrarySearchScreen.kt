@@ -292,6 +292,7 @@ fun LibrarySearchScreen(
                             items(foundSongs.take(cap), key = { "song_${it.videoId}" }) { track ->
                                 Column(Modifier.animateItem()) {
                                     SongFullWidthItems(
+                                        modifier = Modifier,
                                         track = track,
                                         isPlaying = track.videoId == nowPlaying,
                                         onClickListener = { videoId -> viewModel.playSearchSong(videoId, foundSongs) },
