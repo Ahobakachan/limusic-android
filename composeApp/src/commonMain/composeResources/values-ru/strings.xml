@@ -73,4 +73,10 @@
     <string name="metadata_cover_error">Не удалось загрузить изображение. Выбери миниатюру Google или другую картинку.</string>
     <string name="metadata_cover_empty">Обложки не найдены</string>
     <string name="metadata_cover_search">Поиск изображений</string>
+    <string name="metadata_batch_title">Редактировать выбранные теги</string>
+    <string name="metadata_batch_hint">Отмеченные поля будут изменены у %1$d разных треков. Нужна проверенная копия с ПК.</string>
+    <string name="metadata_batch_artist">Заменить исполнителей (без ссылки)</string>
+    <string name="metadata_batch_album">Заменить альбом</string>
+    <string name="metadata_batch_year">Заменить год</string>
+    <string name="metadata_batch_queued">Пакет изменений отправлен в очередь на ПК.</string>
 </resources>

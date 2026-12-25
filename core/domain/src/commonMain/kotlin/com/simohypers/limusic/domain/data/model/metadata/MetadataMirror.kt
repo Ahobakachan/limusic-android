@@ -135,10 +135,14 @@ data class MetadataMutation(
     val value: MirrorTrack? = null,
     val baseHash: String? = null,
     val jpeg: String? = null,
+    val edits: List<MetadataMutation>? = null,
 ) {
     fun valid(): Boolean = metadataVideoId(id) && when (kind) {
-        "tags" -> (base?.valid() ?: true) && (value?.let { it.valid() && it.title.isNotBlank() } ?: true) && jpeg == null && baseHash == null
-        "artwork" -> base == null && value == null && (baseHash?.matches(revisionId) ?: true) && (jpeg?.let(::validMirrorJpeg) ?: true)
+        "tags" -> (base?.valid() ?: true) && (value?.let { it.valid() && it.title.isNotBlank() } ?: true) && jpeg == null && baseHash == null && edits == null
+        "artwork" -> base == null && value == null && edits == null && (baseHash?.matches(revisionId) ?: true) && (jpeg?.let(::validMirrorJpeg) ?: true)
+        "batch" -> base == null && value == null && baseHash == null && jpeg == null &&
+            edits != null && edits.size in 1..100 && edits.first().id == id &&
+            edits.map { it.id }.distinct().size == edits.size && edits.all { it.kind == "tags" && it.valid() }
         else -> false
     }
 }

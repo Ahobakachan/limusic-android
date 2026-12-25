@@ -1,6 +1,9 @@
 package com.simohypers.limusic.ui.component.selection
 
 import com.simohypers.limusic.ui.theme.rounded
+import com.simohypers.limusic.ui.metadata.BatchMetadataEditDialog
+import com.simohypers.limusic.domain.data.model.metadata.metadataVideoId
+import limusic.composeapp.generated.resources.metadata_batch_title
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
@@ -233,6 +236,7 @@ fun TrackSelectionBar(
     val sharedViewModel: SharedViewModel = koinInject()
     val selectionViewModel: SongSelectionViewModel = koinViewModel()
     var saveTracks by remember { mutableStateOf<List<Track>?>(null) }
+    var batchTracks by remember { mutableStateOf<List<Track>?>(null) }
     var confirmRemove by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf(false) }
 
@@ -411,6 +415,14 @@ fun TrackSelectionBar(
                     }
                 }
             }
+            if (selection.count > 1) {
+                val tracks = selection.tracks(rows).distinctBy { it.videoId }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp), horizontalArrangement = Arrangement.Center) {
+                    BarButton(text = stringResource(Res.string.metadata_batch_title),
+                        enabled = !blocked && tracks.size in 2..100 && tracks.all { metadataVideoId(it.videoId) },
+                        onClick = { batchTracks = tracks })
+                }
+            }
             if (onMove != null && selection.count > 0 && hidden == 0) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp), horizontalArrangement = Arrangement.Center) {
                     BarButton(
@@ -433,6 +445,7 @@ fun TrackSelectionBar(
         }
     }
     }
+    batchTracks?.let { BatchMetadataEditDialog(it, onDismiss = { batchTracks = null }) }
     saveTracks?.let { SaveTracksSheet(it, onDismiss = { saveTracks = null }, exceptLocalId = exceptLocalId) }
 }
 

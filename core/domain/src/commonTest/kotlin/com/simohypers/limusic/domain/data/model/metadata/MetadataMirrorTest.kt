@@ -49,4 +49,18 @@ class MetadataMirrorTest {
         assertEquals(listOf(MirrorCredit("A", linked), MirrorCredit("B")), normalizedMetadataCredits(multi.editableCredits()))
         assertEquals(listOf(MirrorCredit("B")), normalizedMetadataCredits(listOf(MirrorCredit(" B ", "fake"))))
     }
+
+    @Test
+    fun boundedAtomicBatchRoundTrip() {
+        val value = MirrorTrack("Track", "Artist", album = "New album")
+        val first = MetadataMutation("tags", "abcdefghijk", value = value)
+        val second = MetadataMutation("tags", "abcdefghij2", value = value)
+        val batch = MetadataMutation("batch", first.id, edits = listOf(first, second))
+        kotlin.test.assertTrue(batch.valid())
+        val pending = PendingMetadataEdit("desktop", "request", batch)
+        assertEquals(pending, parsePendingMetadataEdit(encodePendingMetadataEdit(pending)))
+        kotlin.test.assertFalse(batch.copy(edits = listOf(first, first)).valid())
+        kotlin.test.assertFalse(batch.copy(edits = listOf(first, batch)).valid())
+        kotlin.test.assertFalse(batch.copy(edits = List(101) { first }).valid())
+    }
 }

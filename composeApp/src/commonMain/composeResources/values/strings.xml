@@ -1400,4 +1400,10 @@
     <string name="metadata_cover_error">Could not load the image. Choose a Google-hosted thumbnail or another image.</string>
     <string name="metadata_cover_empty">No covers found</string>
     <string name="metadata_cover_search">Search images</string>
+    <string name="metadata_batch_title">Edit selected tags</string>
+    <string name="metadata_batch_hint">Apply only checked fields to %1$d distinct tracks. The linked PC must have a verified snapshot.</string>
+    <string name="metadata_batch_artist">Replace artist names (unlinked)</string>
+    <string name="metadata_batch_album">Replace album</string>
+    <string name="metadata_batch_year">Replace year</string>
+    <string name="metadata_batch_queued">Queued batch saved to the linked computer.</string>
 </resources>
