@@ -6,6 +6,18 @@ import kotlin.test.assertNull
 import kotlin.test.assertNotNull
 
 class MetadataMirrorTest {
+    @Test fun queuedCoverSurvivesRestartAndWaitsForTagAck() {
+        val tags = MetadataMutation("tags", "dQw4w9WgXcQ", value = MirrorTrack("Song", "Artist"))
+        val cover = MetadataMutation("artwork", tags.id, jpeg = "/9j/wAAICAABAAEB/9k=")
+        val edit = PendingMetadataEdit("pc", "first", tags, followUp = cover)
+        val restored = assertNotNull(parsePendingMetadataEdit(encodePendingMetadataEdit(edit)))
+        assertEquals(edit.copy(status = "conflict"), restored.afterAck("conflict", "second"))
+        val next = restored.afterAck("applied", "second")
+        assertEquals(PendingMetadataEdit("pc", "second", cover), next)
+        assertEquals("applied", next.afterAck("applied", "unused").status)
+        assertNull(parsePendingMetadataEdit(encodePendingMetadataEdit(edit.copy(followUp = cover.copy(id = "abcdefghijk")))))
+    }
+
     private val raw = """{"format":"limusic-plus-metadata","version":1,"exportedAt":0,"metadata":[{"id":"dQw4w9WgXcQ","value":{"title":"Track","artists":"A & B","album":"Album","year":"2024","lyrics":"line"}}],"artwork":[]}"""
     @Test fun compatibleWithDesktop() {
         val snapshot = assertNotNull(parseMetadataSnapshot(raw))

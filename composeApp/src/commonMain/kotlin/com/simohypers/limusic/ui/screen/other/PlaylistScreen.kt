@@ -111,6 +111,7 @@ import com.simohypers.limusic.ui.component.SearchBarExit
 import com.simohypers.limusic.ui.component.SongFullWidthItems
 import com.simohypers.limusic.ui.component.pillSurface
 import com.simohypers.limusic.ui.component.selection.TrackSelectionBar
+import com.simohypers.limusic.ui.component.selection.selectionDrag
 import com.simohypers.limusic.ui.component.selection.keyedRows
 import com.simohypers.limusic.ui.component.selection.rememberTrackSelection
 import com.simohypers.limusic.ui.icon.ArrowBackIosNew
@@ -353,13 +354,30 @@ fun PlaylistScreen(
                     rememberHazeState()
                 val isThisPlaying = isPlaying && playingPlaylistId == data.id
                 val shuffleMode by remember(data.id) { viewModel.shuffleModeFor(data.id) }.collectAsState(initial = null)
+                val dragEnabled = data.owned && !data.isRadio && data.id.removePrefix("VL") != "LM" &&
+                    sortState.sort == PlaylistSort.DEFAULT && !sortState.desc && !sortState.resorting &&
+                    !showSearchBar && !folding && !movingTracks && !isRefreshing
                 val playlistBody: @Composable () -> Unit = {
                     LazyColumn(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
                                 .background(background)
-                                .hazeSource(hazeState),
+                                .hazeSource(hazeState)
+                                .selectionDrag(lazyState, rows, selection, dragEnabled, innerPadding.calculateBottomPadding()) { indices, position ->
+                                    val picked = indices.map { rows[it].second }
+                                    val prefix = rows.map { it.second.setVideoId }
+                                    viewModel.getFullTracks { full ->
+                                        if (full.take(prefix.size).map { it.setVideoId } == prefix) {
+                                            viewModel.moveSelectedTracks(picked, position) { success ->
+                                                if (success) {
+                                                    selection.exit()
+                                                    sharedViewModel.youTubePlaylistsChanged()
+                                                }
+                                            }
+                                        }
+                                    }
+                                },
                         state = lazyState,
                     ) {
                     if (!showSearchBar) {
@@ -517,7 +535,7 @@ fun PlaylistScreen(
                                     },
                                     selectionMode = selection.active,
                                     isSelected = selection.has(key),
-                                    onLongClick = { selection.start(key, item) },
+                                    onLongClick = if (dragEnabled && selection.has(key)) null else ({ selection.start(key, item) }),
                                     onSelectToggle = { selection.toggle(key, item) },
                                     rightView =
                                         if (!item.isAvailable && data.owned && !data.isRadio && data.id.removePrefix("VL") != "LM" &&

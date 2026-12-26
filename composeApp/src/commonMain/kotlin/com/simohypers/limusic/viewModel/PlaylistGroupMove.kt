@@ -26,3 +26,11 @@ internal fun planPlaylistGroupMove(order: List<String>, picked: Set<String>, pos
     }
     return GroupMovePlan(expected, moves).takeIf { working == expected }
 }
+
+/** Insertion boundary in the original UI -> one-based position after removing the group. */
+internal fun groupDropPosition(size: Int, picked: Set<Int>, boundary: Int): Int? {
+    if (boundary !in 0..size || picked.isEmpty() || picked.any { it !in 0 until size }) return null
+    val offset = boundary - picked.count { it < boundary }
+    if (picked.all { it in offset until offset + picked.size }) return null
+    return offset + 1
+}

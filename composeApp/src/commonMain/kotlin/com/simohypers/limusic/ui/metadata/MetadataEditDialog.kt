@@ -61,9 +61,9 @@ fun MetadataEditDialog(seed: MetadataEditSeed, store: DataStoreManager, onDismis
         (pending == null || pending.status == "applied")
     val scope = rememberCoroutineScope()
     val baseHash = remember(seed, baseline) { baseline?.covers?.get(seed.id)?.encodeUtf8()?.sha256()?.hex() }
-    fun queue(mutation: MetadataMutation) {
+    fun queue(mutation: MetadataMutation, followUp: MetadataMutation? = null) {
         val target = source
-        if (!ready || busy || target == null || !mutation.valid()) { error = true; return }
+        if (!ready || busy || target == null || !mutation.valid() || followUp?.valid() == false) { error = true; return }
         busy = true; error = false
         scope.launch {
             try {
@@ -74,7 +74,7 @@ fun MetadataEditDialog(seed: MetadataEditSeed, store: DataStoreManager, onDismis
                 } else {
                     // With no baseline, null means "only if PC still has no custom override".
                     // The PC never treats an unavailable snapshot as permission to overwrite.
-                    val edit = PendingMetadataEdit(target, Random.nextLong().toULong().toString(16) + Random.nextLong().toULong().toString(16), mutation)
+                    val edit = PendingMetadataEdit(target, Random.nextLong().toULong().toString(16) + Random.nextLong().toULong().toString(16), mutation, followUp = followUp)
                     val encoded = encodePendingMetadataEdit(edit)
                     if (encoded.encodeToByteArray().size <= METADATA_EDIT_MAX_BYTES &&
                         store.compareMetadataPendingEdit(current, encoded)) onDismiss() else error = true
@@ -121,6 +121,18 @@ fun MetadataEditDialog(seed: MetadataEditSeed, store: DataStoreManager, onDismis
                             stringResource(if (credit.id != null) Res.string.metadata_edit_artist_bound else Res.string.metadata_edit_artist_unbound),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        if (credits.size > 1) {
+                            Row {
+                                for (delta in listOf(-1, 1)) {
+                                    val to = index + delta
+                                    TextButton(enabled = !busy && to in credits.indices, onClick = {
+                                        credits = credits.toMutableList().apply { add(to, removeAt(index)) }
+                                    }) {
+                                        Text(stringResource(if (delta < 0) Res.string.move_up else Res.string.move_down))
+                                    }
+                                }
+                            }
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             TextButton(enabled = !busy && credit.text.isNotBlank(), onClick = { bindingIndex = index }) {
                                 Text(stringResource(Res.string.metadata_edit_artist_find))
@@ -167,7 +179,9 @@ fun MetadataEditDialog(seed: MetadataEditSeed, store: DataStoreManager, onDismis
                     album=if (album == initial.album.orEmpty()) initial.album else album,
                     year=if (year == initial.year.orEmpty()) initial.year else year,
                     lyrics=if (lyrics == initial.lyrics.orEmpty()) initial.lyrics else lyrics)
-                queue(MetadataMutation("tags", seed.id, base, value))
+                val cover = selectedCover?.let { MetadataMutation("artwork", seed.id, baseHash = baseHash, jpeg = it) }
+                if (cover != null && value == initial) queue(cover)
+                else queue(MetadataMutation("tags", seed.id, base, value), cover)
             }) { Text(stringResource(Res.string.metadata_edit_send)) }
         },
         dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text(stringResource(Res.string.metadata_edit_cancel)) } },

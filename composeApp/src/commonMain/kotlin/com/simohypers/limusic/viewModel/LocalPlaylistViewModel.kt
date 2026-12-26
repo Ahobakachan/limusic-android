@@ -1,6 +1,7 @@
 package com.simohypers.limusic.viewModel
 
 import androidx.lifecycle.viewModelScope
+import com.simohypers.limusic.domain.utils.LocalResource
 import com.simohypers.limusic.common.Config
 import com.simohypers.limusic.common.LOCAL_PLAYLIST_ID
 import com.simohypers.limusic.domain.data.entities.DownloadState
@@ -638,6 +639,52 @@ class LocalPlaylistViewModel(
                 hideLoadingDialog()
             } else {
                 makeToast(getString(Res.string.playlist_is_empty))
+                hideLoadingDialog()
+            }
+        }
+    }
+
+    private var movingGroup = false
+
+    fun moveLocalGroup(order: List<String>, picked: Set<String>, position: Int, onDone: () -> Unit) {
+        if (movingGroup || !uiState.value.sort.isDefault) return
+        val plan = planPlaylistGroupMove(order, picked, position) ?: return
+        val id = uiState.value.id
+        val sync = uiState.value.syncState
+        movingGroup = true
+        viewModelScope.launch {
+            try {
+                showLoadingDialog(message = getString(Res.string.updating))
+                val working = order.toMutableList()
+                suspend fun verify() {
+                    check(uiState.value.id == id && uiState.value.sort.isDefault && uiState.value.syncState == sync)
+                    check(localPlaylistRepository.playlistTracks(id).first().map { it.second.id.toString() } == working)
+                }
+                for ((item, before) in plan.moves) {
+                    verify()
+                    val from = working.indexOf(item)
+                    working.removeAt(from)
+                    val to = before?.let { working.indexOf(it) } ?: working.size
+                    working.add(to, item)
+                    val result = if (sync == LocalPlaylistEntity.YouTubeSyncState.Synced) {
+                        localPlaylistRepository.moveItemInSyncedPlaylist(id, from, to)
+                    } else {
+                        localPlaylistRepository.moveItemInLocalPlaylist(id, from, to)
+                    }
+                    val response = result.lastOrNull()
+                    if (response !is LocalResource.Success) {
+                        makeToast(response?.message ?: getString(Res.string.error))
+                        return@launch
+                    }
+                }
+                verify()
+                onDone()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                makeToast(getString(Res.string.error))
+            } finally {
+                movingGroup = false
                 hideLoadingDialog()
             }
         }

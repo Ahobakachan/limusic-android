@@ -128,9 +128,8 @@ import com.simohypers.limusic.ui.component.pillSurface
 import com.simohypers.limusic.ui.component.rememberDragDropState
 import com.simohypers.limusic.ui.component.tonalLift
 import com.simohypers.limusic.ui.component.selection.TrackSelectionBar
-import com.simohypers.limusic.ui.component.selection.keyedRows
+import com.simohypers.limusic.ui.component.selection.selectionDrag
 import com.simohypers.limusic.ui.component.selection.rememberTrackSelection
-import com.simohypers.limusic.ui.component.selection.rowKey
 import com.simohypers.limusic.ui.icon.ArrowBackIosNew
 import com.simohypers.limusic.ui.icon.Close
 import com.simohypers.limusic.ui.icon.MoreVert
@@ -379,6 +378,8 @@ fun LocalPlaylistScreen(
     var requested by rememberSaveable(id) {
         mutableStateOf(navController.currentBackStackEntry?.savedStateHandle?.remove<String>("libraryTrack"))
     }
+    val rows = remember(tracks) { tracks.orEmpty().map { it.second.id.toString() to it.first.toTrack() } }
+    val dragEnabled = !changingOrder && !showSearchBar && uiState.sort.isDefault && !showLoadingDialog.first
     val requestedIndex = if (requested == null) -1 else tracks.orEmpty().indexOfFirst { it.first.videoId == requested }
     LaunchedEffect(requestedIndex, requested) {
         if (requestedIndex < 0) return@LaunchedEffect
@@ -394,6 +395,12 @@ fun LocalPlaylistScreen(
                 .fillMaxWidth()
                 .background(background)
                 .hazeSource(hazeState)
+                .selectionDrag(lazyState, rows, selection, dragEnabled, innerPadding.calculateBottomPadding()) { indices, position ->
+                    val order = rows.map { it.first }
+                    viewModel.moveLocalGroup(order, indices.map { order[it] }.toSet(), position) {
+                        selection.exit()
+                    }
+                }
                 .pointerInput(changingOrder) {
                     if (!changingOrder) return@pointerInput
                     // A drag started from a handle runs in the next detector. Ignore it here, or a
@@ -702,10 +709,10 @@ fun LocalPlaylistScreen(
                             }
                         },
                     selectionMode = selection.active,
-                    isSelected = selection.has(rowKey(item.videoId)),
+                    isSelected = selection.has(row.second.id.toString()),
                     // No long press while reordering: that gesture already belongs to drag.
-                    onLongClick = if (changingOrder) null else ({ selection.start(rowKey(item.videoId), item.toTrack()) }),
-                    onSelectToggle = { selection.toggle(rowKey(item.videoId), item.toTrack()) },
+                    onLongClick = if (changingOrder || (dragEnabled && selection.has(row.second.id.toString()))) null else ({ selection.start(row.second.id.toString(), item.toTrack()) }),
+                    onSelectToggle = { selection.toggle(row.second.id.toString(), item.toTrack()) },
                     modifier = if (index == requestedIndex) mod.background(MaterialTheme.colorScheme.primaryContainer) else mod,
                     padding = PaddingValues(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
                 )
@@ -847,7 +854,7 @@ fun LocalPlaylistScreen(
                 items(
                     searchResults,
                     key = { (song, pair) -> song.videoId + "_" + pair.position },
-                ) { (song, _) ->
+                ) { (song, pair) ->
                     SongFullWidthItems(
                         isPlaying = playingTrack?.videoId == song.videoId && isPlaying,
                         songEntity = song,
@@ -856,9 +863,9 @@ fun LocalPlaylistScreen(
                         onAddToQueue = { sharedViewModel.addListToQueue(arrayListOf(song.toTrack())) },
                         onPlayNext = { sharedViewModel.playListNext(arrayListOf(song.toTrack())) },
                         selectionMode = selection.active,
-                        isSelected = selection.has(rowKey(song.videoId)),
-                        onLongClick = { selection.start(rowKey(song.videoId), song.toTrack()) },
-                        onSelectToggle = { selection.toggle(rowKey(song.videoId), song.toTrack()) },
+                        isSelected = selection.has(pair.id.toString()),
+                        onLongClick = { selection.start(pair.id.toString(), song.toTrack()) },
+                        onSelectToggle = { selection.toggle(pair.id.toString(), song.toTrack()) },
                         // Required, no default: the list passes its own through `mod`.
                         modifier = Modifier,
                         padding = PaddingValues(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
@@ -868,8 +875,7 @@ fun LocalPlaylistScreen(
         }
     }
     // After the search, so it floats over the results too.
-    val rows = remember(tracks) { keyedRows(tracks.orEmpty().map { it.first.toTrack() }) }
-    val searchRows = remember(searchResults) { keyedRows(searchResults.map { it.first.toTrack() }) }
+    val searchRows = remember(searchResults) { searchResults.map { it.second.id.toString() to it.first.toTrack() } }
     TrackSelectionBar(
         selection = selection,
         bottomPadding = innerPadding.calculateBottomPadding(),

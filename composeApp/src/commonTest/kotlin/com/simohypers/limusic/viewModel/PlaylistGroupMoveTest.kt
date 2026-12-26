@@ -6,6 +6,14 @@ import kotlin.test.assertNull
 import kotlin.test.assertNotNull
 
 class PlaylistGroupMoveTest {
+    @Test fun dropBetweenRows() {
+        val group = setOf(3, 1)
+        assertEquals(1, groupDropPosition(5, group, 0))
+        assertEquals(2, groupDropPosition(5, group, 2))
+        assertEquals(4, groupDropPosition(5, group, 5))
+        assertNull(groupDropPosition(5, setOf(1, 2), 3))
+        assertNull(groupDropPosition(5, group, 6))
+    }
     @Test
     fun movesPreserveOccurrencesAndGroupOrder() {
         val rows = listOf("a", "b", "c", "d", "e")

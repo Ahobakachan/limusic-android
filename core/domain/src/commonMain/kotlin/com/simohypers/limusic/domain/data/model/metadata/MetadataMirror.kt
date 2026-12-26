@@ -156,13 +156,22 @@ data class MetadataMutation(
     }
 }
 @Serializable
-data class PendingMetadataEdit(val source: String, val request: String, val mutation: MetadataMutation, val status: String = "queued")
+data class PendingMetadataEdit(val source: String, val request: String, val mutation: MetadataMutation, val status: String = "queued",
+    // Local queue only. Desktop clients continue to receive one v1 mutation per request.
+    val followUp: MetadataMutation? = null,
+) {
+    fun afterAck(result: String, nextRequest: String): PendingMetadataEdit =
+        if (result == "applied" && followUp != null) PendingMetadataEdit(source, nextRequest, followUp)
+        else copy(status = result)
+}
 fun encodeMetadataMutation(mutation: MetadataMutation) = mirrorJson.encodeToString(MetadataMutation.serializer(), mutation)
 fun encodePendingMetadataEdit(edit: PendingMetadataEdit) = mirrorJson.encodeToString(PendingMetadataEdit.serializer(), edit)
 fun parsePendingMetadataEdit(raw: String?): PendingMetadataEdit? =
     raw?.takeIf { it.length <= METADATA_EDIT_MAX_BYTES }?.let {
         runCatching { mirrorJson.decodeFromString<PendingMetadataEdit>(it).takeIf { e ->
             e.source.isNotBlank() && e.source.length <= 128 && e.request.matches(Regex("[A-Za-z0-9_-]{1,64}")) &&
-                e.status in listOf("queued", "applied", "conflict", "denied", "invalid", "error") && e.mutation.valid()
+                e.status in listOf("queued", "applied", "conflict", "denied", "invalid", "error") && e.mutation.valid() &&
+                (e.followUp == null || (e.mutation.kind == "tags" && e.followUp.kind == "artwork" &&
+                    e.followUp.id == e.mutation.id && e.followUp.jpeg != null && e.followUp.valid()))
         } }.getOrNull()
     }

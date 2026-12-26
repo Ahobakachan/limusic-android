@@ -214,7 +214,7 @@ internal class MetadataLinkSync(
             "restart" -> { upload = null; uploadAt = now() + 3_000 }
             "applied", "conflict", "denied", "invalid", "error" -> {
                 if (result == "applied" && u.index != u.total - 1) return@withLock
-                store.compareMetadataPendingEdit(u.raw, encodePendingMetadataEdit(u.edit.copy(status = result)))
+                store.compareMetadataPendingEdit(u.raw, encodePendingMetadataEdit(u.edit.afterAck(result, Random.nextLong().toULong().toString(16) + Random.nextLong().toULong().toString(16))))
                 upload = null; uploadAt = 0; transfer = null; nextAt = 0
             }
             else -> Unit
