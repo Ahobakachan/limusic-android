@@ -33,7 +33,7 @@ object NextPage {
                 ?.musicResponsiveListItemFlexColumnRenderer
                 ?.text
                 ?.runs
-                ?.oddElements() ?: return null
+                ?.oddElements().orEmpty()
         val albumRuns =
             renderer.flexColumns
                 .getOrNull(2)
@@ -106,6 +106,7 @@ object NextPage {
             addedBy = addedBy,
             addedByAvatars = addedByAvatars,
             removableFromPlaylist = renderer.hasRemoveFromPlaylistAction,
+            isAvailable = renderer.musicItemRendererDisplayPolicy != "MUSIC_ITEM_RENDERER_DISPLAY_POLICY_GREY_OUT",
         )
     }
 

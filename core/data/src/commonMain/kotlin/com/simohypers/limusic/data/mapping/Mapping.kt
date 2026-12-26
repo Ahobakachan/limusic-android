@@ -33,7 +33,7 @@ internal fun SongItem.toTrack(): Track =
         artists = this.artists.map { artist -> Artist(id = artist.id ?: "", name = artist.name) },
         duration = this.duration.toString(),
         durationSeconds = this.duration,
-        isAvailable = false,
+        isAvailable = this.isAvailable,
         isExplicit = this.explicit,
         likeStatus = this.likeStatus?.name,
         thumbnails = this.thumbnails?.thumbnails?.toListThumbnail() ?: listOf(),

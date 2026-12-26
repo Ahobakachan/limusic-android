@@ -27,6 +27,7 @@ data class MusicResponsiveListItemRenderer(
     val overlay: Overlay?,
     val navigationEndpoint: NavigationEndpoint?,
     val contributorsAvatars: JsonElement? = null,
+    val musicItemRendererDisplayPolicy: String? = null,
 ) {
     /** True when the row's menu lets the signed-in user remove this track from the playlist. */
     val hasRemoveFromPlaylistAction: Boolean

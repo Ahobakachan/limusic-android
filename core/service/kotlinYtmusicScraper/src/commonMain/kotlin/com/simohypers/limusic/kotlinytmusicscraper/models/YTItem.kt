@@ -62,6 +62,7 @@ data class SongItem(
     val addedBy: String? = null,
     val addedByAvatars: List<String> = emptyList(),
     val removableFromPlaylist: Boolean = false,
+    val isAvailable: Boolean = true,
 ) : YTItem() {
     override val shareLink: String
         get() = "https://music.youtube.com/watch?v=$id"
