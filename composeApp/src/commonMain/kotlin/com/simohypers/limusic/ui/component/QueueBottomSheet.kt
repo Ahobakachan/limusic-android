@@ -594,6 +594,7 @@ internal fun SongHeader(
         IconButton(onClick = onLike, modifier = Modifier.size(40.dp)) {
             Icon(if (liked) LimusicIcons.Favorite else LimusicIcons.FavoriteBorder, contentDescription = null, tint = colors.content)
         }
+        PlayerDislike(colors.content)
         IconButton(onClick = onMore, modifier = Modifier.size(40.dp)) {
             Icon(LimusicIcons.MoreVert, contentDescription = null, tint = colors.content)
         }

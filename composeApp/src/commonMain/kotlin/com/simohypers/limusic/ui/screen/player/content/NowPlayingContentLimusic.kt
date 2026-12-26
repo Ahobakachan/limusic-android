@@ -1,5 +1,6 @@
 package com.simohypers.limusic.ui.screen.player.content
 
+import com.simohypers.limusic.ui.component.PlayerDislike
 import com.simohypers.limusic.ui.metadata.coverData
 import com.simohypers.limusic.ui.screen.player.content.immersive.CoverLyricLine
 import com.simohypers.limusic.ui.theme.rounded
@@ -801,6 +802,7 @@ private fun TitleRow(
                         modifier = Modifier.size(26.dp),
                     )
                 }
+                PlayerDislike(MaterialTheme.colorScheme.onBackground)
                 IconButton(onClick = { actions.onUIEvent(UIEvent.ToggleLike) }, modifier = Modifier.size(40.dp)) {
                     Icon(
                         if (liked) LimusicIcons.Favorite else LimusicIcons.FavoriteBorder,

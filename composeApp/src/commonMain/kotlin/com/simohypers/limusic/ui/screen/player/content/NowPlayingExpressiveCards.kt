@@ -1,5 +1,6 @@
 package com.simohypers.limusic.ui.screen.player.content
 
+import com.simohypers.limusic.ui.component.PlayerDislike
 import com.simohypers.limusic.ui.metadata.coverData
 import com.simohypers.limusic.ui.component.AiBadge
 import com.simohypers.limusic.ui.component.creditName
@@ -970,6 +971,7 @@ internal fun ExpressiveCollapsedToolbar(
                         }
                     }
                     Spacer(modifier = Modifier.width(15.dp))
+                    PlayerDislike()
                     HeartCheckBox(checked = state.controllerState.isLiked, size = 30) {
                         actions.onUIEvent(UIEvent.ToggleLike)
                     }

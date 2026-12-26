@@ -1,5 +1,6 @@
 package com.simohypers.limusic.ui.screen.player.content
 
+import com.simohypers.limusic.ui.component.PlayerDislike
 import com.simohypers.limusic.ui.metadata.coverData
 import com.simohypers.limusic.ui.component.AiBadge
 import com.simohypers.limusic.ui.screen.player.content.immersive.CoverLyricLine
@@ -757,6 +758,7 @@ internal fun ExpressiveTrackInfoRow(
             }
         }
         Spacer(modifier = Modifier.size(8.dp))
+        PlayerDislike(colorScheme.onSurfaceVariant)
         val likeBurst = rememberHeartBurstState()
         FilledIconToggleButton(
             checked = state.controllerState.isLiked,

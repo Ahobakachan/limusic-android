@@ -1370,6 +1370,53 @@ class SharedViewModel(
         }
     }
 
+    val showPlayerDislike = dataStoreManager.getString("plus_player_dislike")
+        .map { it != DataStoreManager.FALSE }.stateInStored()
+
+    fun setPlayerDislike(show: Boolean) {
+        viewModelScope.launch { dataStoreManager.putString("plus_player_dislike", if (show) TRUE else DataStoreManager.FALSE) }
+    }
+
+    private val _sendingDislike = MutableStateFlow(false)
+    val sendingDislike = _sendingDislike.asStateFlow()
+    val playerDislike: StateFlow<Pair<String, Boolean>?> =
+        combine(showPlayerDislike, dataStoreManager.loggedIn, nowPlayingState) { show, login, now ->
+            now?.songEntity?.videoId?.takeIf { show && login == TRUE &&
+                com.simohypers.limusic.domain.data.model.metadata.metadataVideoId(it) }
+        }.distinctUntilChanged().flatMapLatest { id ->
+            if (id == null) kotlinx.coroutines.flow.flowOf(null)
+            else songRepository.getSongById(id).map { song -> id to (song?.likeStatus == "DISLIKE") }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    fun togglePlayerDislike(id: String, disliked: Boolean) {
+        if (playerDislike.value != (id to disliked) || _sendingDislike.value) return
+        _sendingDislike.value = true
+        viewModelScope.launch {
+            try {
+                if (dataStoreManager.loggedIn.first() != TRUE || mediaPlayerHandler.nowPlayingState.value.songEntity?.videoId != id) return@launch
+                if (!songRepository.updateDislike(id, !disliked)) {
+                    makeToast(getString(Res.string.youtube_write_failed))
+                } else if (!disliked) {
+                    // Same queue behavior as the track menu. Never skip a new song after a slow reply.
+                    val queue = mediaPlayerHandler.queueData.value?.data?.listTracks.orEmpty()
+                    val current = mediaPlayerHandler.currentOrderIndex()
+                    for (i in queue.indices.reversed()) {
+                        if (i > current && queue[i].videoId == id) mediaPlayerHandler.removeMediaItem(i)
+                    }
+                    if (mediaPlayerHandler.nowPlayingState.value.songEntity?.videoId == id) {
+                        mediaPlayerHandler.onPlayerEvent(PlayerEvent.Next)
+                    }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                makeToast(getString(Res.string.youtube_write_failed))
+            } finally {
+                _sendingDislike.value = false
+            }
+        }
+    }
+
     val artworkColors: StateFlow<String> = dataStoreManager.artworkColors.stateInStored()
 
     val flatProgressBar: StateFlow<Boolean> = dataStoreManager.getString(FLAT_PROGRESS_BAR).map { it == TRUE }.stateInStored()

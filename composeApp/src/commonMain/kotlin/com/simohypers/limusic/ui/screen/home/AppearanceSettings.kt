@@ -117,6 +117,7 @@ import com.simohypers.limusic.ui.theme.rememberThemeScheme
 import com.simohypers.limusic.ui.theme.typo
 import com.simohypers.limusic.viewModel.SharedViewModel
 import limusic.composeapp.generated.resources.Res
+import limusic.composeapp.generated.resources.dislike
 import limusic.composeapp.generated.resources.appearance_accent
 import limusic.composeapp.generated.resources.appearance_accent_artwork_note
 import limusic.composeapp.generated.resources.appearance_accent_hint
@@ -180,6 +181,7 @@ fun AppearanceSettings(
 ) {
     val look by sharedViewModel.appearance.collectAsStateWithLifecycle()
     val themeMode by sharedViewModel.themeMode.collectAsStateWithLifecycle()
+    val showDislike by sharedViewModel.showPlayerDislike.collectAsStateWithLifecycle()
     val artworkColors by sharedViewModel.artworkColors.collectAsStateWithLifecycle()
     val compactNavBar by sharedViewModel.compactNavBar.collectAsStateWithLifecycle()
     val deviceLink = koinInject<DeviceLinkRepository>()
@@ -286,6 +288,10 @@ fun AppearanceSettings(
     }
 
     SettingGroup(title = stringResource(Res.string.appearance_interface)) {
+        SettingItem(
+            title = stringResource(Res.string.dislike),
+            switch = (showDislike to { sharedViewModel.setPlayerDislike(it) }),
+        )
         SettingItem(
             title = stringResource(Res.string.appearance_roundness),
             subtitle = stringResource(Res.string.appearance_roundness_hint),

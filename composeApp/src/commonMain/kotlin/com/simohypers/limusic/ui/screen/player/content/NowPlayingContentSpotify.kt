@@ -2,6 +2,7 @@
 
 package com.simohypers.limusic.ui.screen.player.content
 
+import com.simohypers.limusic.ui.component.PlayerDislike
 import com.simohypers.limusic.ui.metadata.coverData
 import com.simohypers.limusic.ui.theme.rounded
 import androidx.compose.animation.Animatable
@@ -1644,6 +1645,7 @@ fun NowPlayingContentSpotify(
                             }
                         }
                         Spacer(modifier = Modifier.width(15.dp))
+                        PlayerDislike()
                         HeartCheckBox(checked = state.controllerState.isLiked, size = 30) {
                             actions.onUIEvent(UIEvent.ToggleLike)
                         }
@@ -1801,6 +1803,7 @@ internal fun NowPlayingTrackInfoRow(
             }
         }
         Spacer(modifier = Modifier.size(12.dp))
+        PlayerDislike()
         HeartCheckBox(checked = state.controllerState.isLiked, size = 32) {
             actions.onUIEvent(UIEvent.ToggleLike)
         }

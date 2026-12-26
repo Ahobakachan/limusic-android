@@ -1,5 +1,6 @@
 package com.simohypers.limusic.ui.screen.player.content.immersive
 
+import com.simohypers.limusic.ui.component.PlayerDislike
 import com.simohypers.limusic.ui.screen.player.content.coverModel
 import com.simohypers.limusic.ui.metadata.coverData
 import com.simohypers.limusic.ui.component.AiBadge
@@ -376,6 +377,7 @@ internal fun ImmersiveHeaderActions(
                 )
             }
         }
+        PlayerDislike(Color.White)
         ImmersiveGlyphButton(icon = LimusicIcons.MoreVert, onClick = { actions.onShowMoreSheet() })
     }
 }

@@ -9,6 +9,19 @@ pluginManagement {
         maven("https://jogamp.org/deployment/maven")
     }
 }
+// The preview runner already provisions JDK 21. Only resolve a downloader on other JDKs.
+buildscript {
+    if (JavaVersion.current() != JavaVersion.VERSION_21) {
+        repositories { gradlePluginPortal() }
+        dependencies {
+            classpath("org.gradle.toolchains.foojay-resolver-convention:org.gradle.toolchains.foojay-resolver-convention.gradle.plugin:1.0.0")
+        }
+    }
+}
+if (JavaVersion.current() != JavaVersion.VERSION_21) {
+    pluginManager.apply("org.gradle.toolchains.foojay-resolver-convention")
+}
+
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
@@ -21,9 +34,6 @@ dependencyResolutionManagement {
     }
 }
 
-plugins {
-    id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
-}
 
 val coreDir = File(rootDir, "core")
 val serviceDir = File(rootDir, "core/service")
