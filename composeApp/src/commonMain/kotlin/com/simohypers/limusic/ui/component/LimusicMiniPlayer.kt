@@ -325,7 +325,6 @@ fun LimusicMiniPlayer(
                     MiniPlayerTrack(song = neighbour, remoteDevice = null, isPlaying = false, waitingForNetwork = false, suggested = track?.suggested == true)
                 }
             }
-            PlayerDislike(onBackground)
             IconButton(onClick = { sharedViewModel.onUIEvent(UIEvent.ToggleLike) }) {
                 Icon(
                     imageVector = if (control.isLiked) LimusicIcons.Favorite else LimusicIcons.FavoriteBorder,
@@ -334,6 +333,7 @@ fun LimusicMiniPlayer(
                     modifier = Modifier.size(22.dp),
                 )
             }
+            PlayerDislike(onBackground)
             Box(
                 Modifier
                     .size(38.dp)

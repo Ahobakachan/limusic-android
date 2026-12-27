@@ -1645,10 +1645,10 @@ fun NowPlayingContentSpotify(
                             }
                         }
                         Spacer(modifier = Modifier.width(15.dp))
-                        PlayerDislike()
                         HeartCheckBox(checked = state.controllerState.isLiked, size = 30) {
                             actions.onUIEvent(UIEvent.ToggleLike)
                         }
+                        PlayerDislike()
                         Spacer(modifier = Modifier.width(15.dp))
                         Crossfade(targetState = state.timelineState.loading, label = "") {
                             if (it) {
@@ -1803,10 +1803,10 @@ internal fun NowPlayingTrackInfoRow(
             }
         }
         Spacer(modifier = Modifier.size(12.dp))
-        PlayerDislike()
         HeartCheckBox(checked = state.controllerState.isLiked, size = 32) {
             actions.onUIEvent(UIEvent.ToggleLike)
         }
+        PlayerDislike()
     }
 }
 

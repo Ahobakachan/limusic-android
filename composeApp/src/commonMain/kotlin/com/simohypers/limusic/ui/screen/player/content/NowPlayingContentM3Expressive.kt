@@ -758,7 +758,6 @@ internal fun ExpressiveTrackInfoRow(
             }
         }
         Spacer(modifier = Modifier.size(8.dp))
-        PlayerDislike(colorScheme.onSurfaceVariant)
         val likeBurst = rememberHeartBurstState()
         FilledIconToggleButton(
             checked = state.controllerState.isLiked,
@@ -786,6 +785,7 @@ internal fun ExpressiveTrackInfoRow(
                 )
             }
         }
+        PlayerDislike(colorScheme.onSurfaceVariant)
     }
 }
 

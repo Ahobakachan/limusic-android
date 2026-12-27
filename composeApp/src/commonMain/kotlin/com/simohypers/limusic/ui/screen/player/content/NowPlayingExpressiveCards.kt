@@ -971,10 +971,10 @@ internal fun ExpressiveCollapsedToolbar(
                         }
                     }
                     Spacer(modifier = Modifier.width(15.dp))
-                    PlayerDislike()
                     HeartCheckBox(checked = state.controllerState.isLiked, size = 30) {
                         actions.onUIEvent(UIEvent.ToggleLike)
                     }
+                    PlayerDislike()
                     Spacer(modifier = Modifier.width(15.dp))
                     Crossfade(targetState = state.timelineState.loading, label = "") {
                         if (it) {

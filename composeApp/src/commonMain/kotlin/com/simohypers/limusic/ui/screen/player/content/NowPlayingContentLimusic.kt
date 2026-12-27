@@ -802,7 +802,6 @@ private fun TitleRow(
                         modifier = Modifier.size(26.dp),
                     )
                 }
-                PlayerDislike(MaterialTheme.colorScheme.onBackground)
                 IconButton(onClick = { actions.onUIEvent(UIEvent.ToggleLike) }, modifier = Modifier.size(40.dp)) {
                     Icon(
                         if (liked) LimusicIcons.Favorite else LimusicIcons.FavoriteBorder,
@@ -811,6 +810,7 @@ private fun TitleRow(
                         modifier = Modifier.size(28.dp),
                     )
                 }
+                PlayerDislike(MaterialTheme.colorScheme.onBackground)
             }
             Text(
                 text = state.screenData.artistName,
