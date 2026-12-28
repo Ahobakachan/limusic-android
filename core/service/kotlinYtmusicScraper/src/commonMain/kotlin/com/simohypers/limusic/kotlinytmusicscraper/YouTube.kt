@@ -1801,6 +1801,36 @@ class YouTube {
             )
         }
 
+    suspend fun mixArtists(): List<Pair<String, String>> {
+        val mobile = com.simohypers.limusic.kotlinytmusicscraper.models.YouTubeClient.ANDROID_MUSIC
+        for (client in listOf(WEB_REMIX, mobile)) {
+            val raw = ytMusic.browse(client, "FEmusic_radio_builder", setLogin = true).body<JsonObject>()
+            fun JsonObject.str(key: String) = (get(key) as? JsonPrimitive)?.contentOrNull
+            fun JsonObject.obj(key: String) = get(key) as? JsonObject
+            val changes = raw.obj("frameworkUpdates")?.obj("entityBatchUpdate")?.get("mutations") as? kotlinx.serialization.json.JsonArray ?: continue
+            val tokens = changes.mapNotNull { element ->
+                val row = element as? JsonObject ?: return@mapNotNull null
+                val key = row.str("entityKey") ?: return@mapNotNull null
+                val token = row.obj("payload")?.obj("musicFormBooleanChoice")?.str("opaqueToken") ?: return@mapNotNull null
+                key to token
+            }.toMap()
+            val artists = raw.findAll("musicRadioBuilderModel").flatMap { element ->
+                val seeds = (element as? JsonObject)?.get("seedItems") as? kotlinx.serialization.json.JsonArray
+                seeds.orEmpty().mapNotNull { seed ->
+                    val row = seed as? JsonObject ?: return@mapNotNull null
+                    val label = row.str("title") ?: return@mapNotNull null
+                    val key = row.str("itemEntityKey") ?: return@mapNotNull null
+                    tokens[key]?.takeIf { it.isNotBlank() }?.let { label to it }
+                }
+            }.distinctBy { it.second }
+            if (artists.isNotEmpty()) return artists
+        }
+        return emptyList()
+    }
+
+    suspend fun builtMix(id: String): List<SongItem> =
+        ytMusic.browse(WEB_REMIX, "VL$id", setLogin = true).body<BrowseResponse>().fromPlaylistToTrack()
+
     data class RadioMode(val label: String, val selected: Boolean, val command: WatchEndpoint?)
 
     suspend fun radioModes(video: String, seed: String): List<RadioMode> {

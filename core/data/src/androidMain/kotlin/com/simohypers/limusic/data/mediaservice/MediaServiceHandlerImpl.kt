@@ -313,6 +313,18 @@ internal class MediaServiceHandlerImpl(
     // Queue state, declared above init: init starts the collectors and the save loop that use it.
 
     private val q = QueueState()
+    override suspend fun mixArtists() = songRepository.mixArtists()
+
+    override suspend fun startMix(id: String, title: String): Boolean {
+        if (followingRoom || !id.startsWith("RDAT")) return false
+        val before = generation
+        val tracks = songRepository.builtMix(id)
+        if (tracks.isEmpty() || followingRoom || before != generation) return false
+        mix = null
+        playTracks(tracks, 0, QueueData.Data(playlistId = id, playlistName = title, playlistType = PlaylistType.RADIO), true, radio = true)
+        return true
+    }
+
     private data class Mix(val epoch: Long, val seed: String, val modes: List<RadioMode>)
     private var mix: Mix? = null
 

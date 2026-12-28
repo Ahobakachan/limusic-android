@@ -24,6 +24,8 @@ import kotlinx.datetime.LocalDateTime
 data class RadioMode(val label: String, val selected: Boolean, val command: YouTubeWatchEndpoint?)
 
 interface SongRepository {
+    suspend fun mixArtists(): List<Pair<String, String>> = emptyList()
+    suspend fun builtMix(id: String): List<Track> = emptyList()
     suspend fun radioModes(video: String, seed: String): List<RadioMode> = emptyList()
 
     fun getAllSongs(limit: Int): Flow<List<SongEntity>>

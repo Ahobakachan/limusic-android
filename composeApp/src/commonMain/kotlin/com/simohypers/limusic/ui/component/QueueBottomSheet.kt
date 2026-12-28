@@ -24,6 +24,10 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.FilterChip
@@ -285,12 +289,121 @@ internal fun QueueTopBar(
             )
         }
     }
+    var save by remember { mutableStateOf<List<Track>?>(null) }
+    var builder by remember { mutableStateOf(false) }
+    val ru = androidx.compose.ui.text.intl.Locale.current.language == "ru"
+    if (items.isNotEmpty()) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
+            TextButton(onClick = { save = items.toList() }) {
+                Text((if (ru) "Сохранить очередь" else "Save queue") + " · " + items.size)
+            }
+            if (!link.controlling && !musicServiceHandler.followingRoom) {
+                TextButton(onClick = { builder = true }) { Text(if (ru) "Собрать радио" else "Create radio") }
+            }
+        }
+    }
+    save?.let { snapshot -> SaveTracksSheet(tracks = snapshot, onDismiss = { save = null }) }
+    if (builder && !link.controlling && !musicServiceHandler.followingRoom) {
+        StationDialog(musicServiceHandler, ru) { builder = false }
+    }
     val video = items.getOrNull(current)?.videoId
     if (!link.controlling && !musicServiceHandler.followingRoom && video != null) {
         androidx.compose.runtime.key(video, queueData?.data?.playlistName) {
             RadioFilters(video, musicServiceHandler)
         }
     }
+}
+
+internal fun stationId(tokens: List<String>, flags: String): String =
+    "RDAT" + flags + tokens.mapIndexed { i, token ->
+        var part = token.removePrefix("VL").removePrefix("RDAT")
+        if (i > 0 && part.startsWith("a")) part = "I" + part.drop(1)
+        val end = part.lastIndexOf('E')
+        if (end < 0 || (tokens.size == 1 && flags.isEmpty())) part
+        else part.take(end + if (i == tokens.lastIndex) 1 else 0)
+    }.joinToString("")
+
+@Composable
+private fun StationDialog(handler: MediaPlayerHandler, ru: Boolean, close: () -> Unit) {
+    var artists by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
+    var picks by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
+    var query by remember { mutableStateOf("") }
+    var flags by remember { mutableStateOf(List(4) { "" }) }
+    var attempt by remember { mutableStateOf(0) }
+    var loading by remember { mutableStateOf(true) }
+    var pending by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val choices = remember(ru) {
+        listOf(
+            listOf("" to "Настроение", "mY" to "Энергичное", "mX" to "Спокойное", "mb" to "Бодрое", "mc" to "Медленное", "ma" to "Фокус"),
+            listOf("" to "Все", "pY" to "Популярные", "pX" to "Редкие", "dX" to "Новинки"),
+            listOf("" to "Баланс", "iY" to "Знакомое", "iX" to "Открытия"),
+            listOf("" to "Среднее разнообразие", "rX" to "Меньше артистов", "rZ" to "Больше артистов"),
+        ).let { groups ->
+            if (ru) groups else {
+                val labels = listOf(listOf("Any mood", "Pump up", "Chill", "Upbeat", "Downbeat", "Focus"),
+                    listOf("All", "Popular", "Deep cuts", "New releases"), listOf("Balanced", "Familiar", "Discover"),
+                    listOf("Medium variety", "Low variety", "High variety"))
+                groups.mapIndexed { i, group -> group.mapIndexed { j, pair -> pair.first to labels[i][j] } }
+            }
+        }
+    }
+    LaunchedEffect(attempt) {
+        loading = true
+        try { artists = handler.mixArtists() }
+        catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (_: Exception) { artists = emptyList() }
+        finally { loading = false }
+    }
+    AlertDialog(
+        onDismissRequest = close,
+        title = { Text(if (ru) "Собрать радио" else "Create radio") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                if (loading) Text("…")
+                else if (artists.isEmpty()) {
+                    Text(if (ru) "YouTube не вернул артистов" else "No artists returned by YouTube")
+                    TextButton(onClick = { attempt++ }) { Text(if (ru) "Повторить" else "Retry") }
+                } else {
+                    OutlinedTextField(query, { query = it }, singleLine = true,
+                        label = { Text(if (ru) "Поиск по артистам" else "Filter artists") })
+                    val shown = remember(artists, query) { artists.filter { it.first.contains(query.trim(), ignoreCase = true) } }
+                    LazyColumn(Modifier.fillMaxWidth().heightIn(max = 180.dp)) {
+                        itemsIndexed(shown, key = { _, a -> a.second }) { _, a ->
+                            val active = a in picks
+                            FilterChip(selected = active, enabled = !pending && (active || picks.size < 30),
+                                onClick = { picks = if (active) picks - a else picks + a }, label = { Text(a.first) })
+                        }
+                    }
+                    choices.forEachIndexed { index, group ->
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            group.forEach { (value, label) ->
+                                FilterChip(selected = flags[index] == value, enabled = !pending,
+                                    onClick = { flags = flags.toMutableList().also { it[index] = value } }, label = { Text(label) })
+                            }
+                        }
+                    }
+                    if (failed) Text(if (ru) "Не удалось запустить микс" else "Could not start mix")
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = picks.isNotEmpty() && !pending, onClick = {
+                pending = true
+                failed = false
+                scope.launch {
+                    try {
+                        val id = stationId(picks.map { it.second }, flags.joinToString(""))
+                        if (handler.startMix(id, picks.joinToString(" · ") { it.first })) close() else failed = true
+                    } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (_: Exception) { failed = true }
+                    finally { pending = false }
+                }
+            }) { Text(if (pending) "…" else (if (ru) "Играть" else "Play") + " · " + picks.size + "/30") }
+        },
+        dismissButton = { TextButton(onClick = close) { Text(if (ru) "Закрыть" else "Close") } },
+    )
 }
 
 @Composable

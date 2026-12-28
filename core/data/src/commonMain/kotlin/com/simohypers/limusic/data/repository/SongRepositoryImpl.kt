@@ -677,6 +677,11 @@ internal class SongRepositoryImpl(
             }
         }.flowOn(Dispatchers.IO)
 
+    override suspend fun mixArtists() = youTube.mixArtists()
+
+    override suspend fun builtMix(id: String): List<Track> =
+        youTube.builtMix(id).preferAudioWhenRadioAudioOnly(true).toListTrack().withoutBlocked(dataStoreManager.pickFilter())
+
     override suspend fun radioModes(video: String, seed: String): List<RadioMode> =
         youTube.radioModes(video, seed).map { RadioMode(it.label, it.selected, it.command?.toYouTubeWatchEndpoint()) }
 

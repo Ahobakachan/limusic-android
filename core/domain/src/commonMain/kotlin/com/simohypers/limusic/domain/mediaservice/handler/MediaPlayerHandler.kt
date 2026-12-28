@@ -40,6 +40,9 @@ interface MediaPlayerHandler {
 
     fun toggleRadio()
 
+    suspend fun mixArtists(): List<Pair<String, String>> = emptyList()
+    suspend fun startMix(id: String, title: String): Boolean = false
+
     suspend fun radioFilters(video: String, choice: String? = null): List<RadioMode> = emptyList()
 
     /** The Song/Video switch: the playing track on its other version, from the same moment. */
