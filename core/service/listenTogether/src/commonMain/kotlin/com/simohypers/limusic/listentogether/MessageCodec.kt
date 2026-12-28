@@ -285,6 +285,13 @@ internal class MessageCodec {
                     put("kind", "set_repeat")
                     put("mode", a.mode)
                 }
+                is RemoteAction.Radio -> {
+                    put("kind", "radio")
+                    put("video", a.video)
+                    a.choice?.let { put("choice", it) }
+                    a.station?.let { put("station", it) }
+                    a.title?.let { put("title", it) }
+                }
                 is RemoteAction.SetAutoplay -> {
                     put("kind", "set_autoplay")
                     put("on", a.on)
@@ -326,6 +333,16 @@ internal class MessageCodec {
             if (dynamic) put("dynamic", true)
             put("repeat", repeat)
             source?.let { put("source", it) }
+            radioModes?.let { modes ->
+                put("radio_modes", buildJsonArray {
+                    modes.forEach { (label, active) ->
+                        add(buildJsonArray {
+                            add(kotlinx.serialization.json.JsonPrimitive(label))
+                            add(kotlinx.serialization.json.JsonPrimitive(active))
+                        })
+                    }
+                })
+            }
             autoplay?.let { put("autoplay", it) }
         }
 
@@ -349,6 +366,11 @@ internal class MessageCodec {
             dynamic = bool("dynamic"),
             repeat = str("repeat").ifBlank { "off" },
             source = optStr("source"),
+            radioModes = (this["radio_modes"] as? JsonArray)?.mapNotNull { item ->
+                val pair = item as? JsonArray ?: return@mapNotNull null
+                val name = (pair.getOrNull(0) as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
+                name to ((pair.getOrNull(1) as? kotlinx.serialization.json.JsonPrimitive)?.booleanOrNull == true)
+            },
             autoplay = this["autoplay"]?.jsonPrimitive?.booleanOrNull,
         )
 
@@ -377,6 +399,7 @@ internal class MessageCodec {
             "clear_queued" -> RemoteAction.ClearQueued
             "set_shuffle" -> RemoteAction.SetShuffle(bool("on"))
             "set_repeat" -> RemoteAction.SetRepeat(str("mode"))
+            "radio" -> RemoteAction.Radio(str("video"), optStr("choice"), optStr("station"), optStr("title"))
             "set_autoplay" -> RemoteAction.SetAutoplay(bool("on"))
             "take_over" -> RemoteAction.TakeOver
             else -> null

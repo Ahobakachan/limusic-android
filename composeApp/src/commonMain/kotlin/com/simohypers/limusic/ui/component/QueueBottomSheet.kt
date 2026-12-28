@@ -290,26 +290,33 @@ internal fun QueueTopBar(
         }
     }
     var save by remember { mutableStateOf<List<Track>?>(null) }
-    var builder by remember { mutableStateOf(false) }
+    var builder by remember(link.controlling, link.player?.id) { mutableStateOf(false) }
+    val video = if (link.controlling) link.track?.id else items.getOrNull(current)?.videoId
+    val offered = if (link.controlling) link.playerQueue?.radioModes else queueData?.data?.radioModes
+    val radioAvailable = !musicServiceHandler.followingRoom && (!link.controlling || offered != null)
     val ru = androidx.compose.ui.text.intl.Locale.current.language == "ru"
     if (items.isNotEmpty()) {
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
             TextButton(onClick = { save = items.toList() }) {
                 Text((if (ru) "Сохранить очередь" else "Save queue") + " · " + items.size)
             }
-            if (!link.controlling && !musicServiceHandler.followingRoom) {
+            if (radioAvailable) {
                 TextButton(onClick = { builder = true }) { Text(if (ru) "Собрать радио" else "Create radio") }
             }
         }
     }
     save?.let { snapshot -> SaveTracksSheet(tracks = snapshot, onDismiss = { save = null }) }
-    if (builder && !link.controlling && !musicServiceHandler.followingRoom) {
-        StationDialog(musicServiceHandler, ru) { builder = false }
+    if (builder && radioAvailable) {
+        StationDialog(musicServiceHandler, ru, { id, title ->
+            if (link.controlling) {
+                deviceLink.remote(LinkRemote.Radio(video.orEmpty(), station = id, title = title))
+                true
+            } else musicServiceHandler.startMix(id, title)
+        }) { builder = false }
     }
-    val video = items.getOrNull(current)?.videoId
-    if (!link.controlling && !musicServiceHandler.followingRoom && video != null) {
-        androidx.compose.runtime.key(video, queueData?.data?.playlistName) {
-            RadioFilters(video, musicServiceHandler)
+    if (radioAvailable && !video.isNullOrBlank()) {
+        androidx.compose.runtime.key(video, queueData?.data?.playlistName, link.controlling) {
+            RadioFilters(video, musicServiceHandler, offered.orEmpty(), if (link.controlling) deviceLink else null)
         }
     }
 }
@@ -324,7 +331,7 @@ internal fun stationId(tokens: List<String>, flags: String): String =
     }.joinToString("")
 
 @Composable
-private fun StationDialog(handler: MediaPlayerHandler, ru: Boolean, close: () -> Unit) {
+private fun StationDialog(handler: MediaPlayerHandler, ru: Boolean, start: suspend (String, String) -> Boolean, close: () -> Unit) {
     var artists by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
     var picks by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
     var query by remember { mutableStateOf("") }
@@ -395,7 +402,7 @@ private fun StationDialog(handler: MediaPlayerHandler, ru: Boolean, close: () ->
                 scope.launch {
                     try {
                         val id = stationId(picks.map { it.second }, flags.joinToString(""))
-                        if (handler.startMix(id, picks.joinToString(" · ") { it.first })) close() else failed = true
+                        if (start(id, picks.joinToString(" · ") { it.first })) close() else failed = true
                     } catch (e: kotlinx.coroutines.CancellationException) { throw e }
                     catch (_: Exception) { failed = true }
                     finally { pending = false }
@@ -407,12 +414,23 @@ private fun StationDialog(handler: MediaPlayerHandler, ru: Boolean, close: () ->
 }
 
 @Composable
-private fun RadioFilters(video: String, handler: MediaPlayerHandler) {
+private fun RadioFilters(video: String, handler: MediaPlayerHandler, offered: List<Pair<String, Boolean>>, remote: DeviceLinkRepository?) {
     var modes by remember { mutableStateOf(emptyList<RadioMode>()) }
     var pending by remember { mutableStateOf<String?>(null) }
     var failed by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(video) {
+    LaunchedEffect(video, offered) {
+        if (offered.isNotEmpty()) {
+            modes = offered.map { RadioMode(it.first, it.second, null) }
+            pending = null
+            failed = false
+            return@LaunchedEffect
+        }
+        modes = emptyList()
+        if (remote != null) {
+            remote.remote(LinkRemote.Radio(video))
+            return@LaunchedEffect
+        }
         try {
             modes = handler.radioFilters(video)
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -435,13 +453,18 @@ private fun RadioFilters(video: String, handler: MediaPlayerHandler) {
                         failed = false
                         scope.launch {
                             try {
-                                modes = handler.radioFilters(video, mode.label)
+                                if (remote == null) modes = handler.radioFilters(video, mode.label)
+                                else {
+                                    remote.remote(LinkRemote.Radio(video, choice = mode.label))
+                                    delay(12000)
+                                    if (pending == mode.label) failed = true
+                                }
                             } catch (e: kotlinx.coroutines.CancellationException) {
                                 throw e
                             } catch (_: Exception) {
                                 failed = true
                             } finally {
-                                pending = null
+                                if (pending == mode.label) pending = null
                             }
                         }
                     }

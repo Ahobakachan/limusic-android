@@ -342,7 +342,10 @@ internal class MediaServiceHandlerImpl(
             if (cached != null) return cached.modes
             val modes = songRepository.radioModes(video, seed)
             if (!valid()) return emptyList()
-            if (modes.isNotEmpty()) mix = Mix(epoch, seed, modes)
+            if (modes.isNotEmpty() && mix === cached) {
+                mix = Mix(epoch, seed, modes)
+                publish()
+            }
             return modes
         }
         val modes = checkNotNull(cached).modes
@@ -1625,6 +1628,7 @@ internal class MediaServiceHandlerImpl(
                         listTracks = q.items.toList(),
                         playlistId = q.sourceId,
                         playlistName = q.sourceName,
+                        radioModes = mix?.takeIf { it.epoch == q.epoch }?.modes.orEmpty().map { it.label to it.selected },
                         playlistType = playlistType,
                         prevTrack = q.prevTrackTitle(),
                     ),

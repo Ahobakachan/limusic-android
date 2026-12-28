@@ -370,6 +370,7 @@ data class LinkStatus(
     val repeat: String = "off",
     val source: String? = null,
     /** The player's Autoplay setting; null from a player that predates it. */
+    val radioModes: List<Pair<String, Boolean>>? = null,
     val autoplay: Boolean? = null,
 )
 
@@ -488,6 +489,13 @@ sealed interface RemoteAction {
     ) : RemoteAction
 
     /** The player's own Autoplay setting. */
+    data class Radio(
+        val video: String,
+        val choice: String? = null,
+        val station: String? = null,
+        val title: String? = null,
+    ) : RemoteAction
+
     data class SetAutoplay(
         val on: Boolean,
     ) : RemoteAction

@@ -311,6 +311,7 @@ data class QueueData(
         val nextContinuation: Boolean = false,
         /** The track "Back to …" returns to, while it can. */
         val prevTrack: String? = null,
+        val radioModes: List<Pair<String, Boolean>> = emptyList(),
     )
 
     enum class StateSource {

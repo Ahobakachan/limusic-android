@@ -311,6 +311,7 @@ class DeviceLinkBridge(
             dynamic = control.isDynamicShuffle,
             repeat = control.repeatState.wire(),
             source = data.playlistName,
+            radioModes = data.radioModes,
             autoplay = autoplay,
         )
     }
@@ -351,6 +352,21 @@ class DeviceLinkBridge(
             RemoteAction.ClearQueued -> handler.clearQueued()
             // The handler follows the setting: on tops the queue up, off drops autoplay's rows.
             is RemoteAction.SetAutoplay -> dataStore.setEndlessQueue(action.on)
+            is RemoteAction.Radio -> {
+                scope.launch(Dispatchers.Main) {
+                    if (!session.state.value.isPlayer || handler.followingRoom) return@launch
+                    val current = handler.queueData.value?.data?.listTracks?.getOrNull(handler.currentOrderIndex())
+                    if (current?.videoId != action.video) return@launch
+                    try {
+                        val station = action.station
+                        if (station == null) handler.radioFilters(action.video, action.choice)
+                        else if (station.startsWith("RDAT") && station.length <= 8192) {
+                            handler.startMix(station, action.title.orEmpty())
+                        }
+                    } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (_: Exception) { /* A rejected request leaves playback intact. */ }
+                }
+            }
             RemoteAction.TakeOver -> continueHere()
         }
     }

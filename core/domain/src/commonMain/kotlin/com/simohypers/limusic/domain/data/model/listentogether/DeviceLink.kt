@@ -58,6 +58,7 @@ data class LinkQueue(
     /** The playlist or album it plays from. */
     val source: String?,
     /** Its Autoplay setting, when it says. */
+    val radioModes: List<Pair<String, Boolean>>? = null,
     val autoplay: Boolean?,
 )
 
@@ -157,6 +158,13 @@ sealed interface LinkRemote {
     ) : LinkRemote
 
     /** The playing device's own Autoplay setting. */
+    data class Radio(
+        val video: String,
+        val choice: String? = null,
+        val station: String? = null,
+        val title: String? = null,
+    ) : LinkRemote
+
     data class SetAutoplay(
         val on: Boolean,
     ) : LinkRemote

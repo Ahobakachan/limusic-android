@@ -201,6 +201,9 @@ class MessageCodecTest {
                 source = "Mix",
                 autoplay = true,
             )
+        val modes = status.copy(radioModes = listOf("Все" to false, "Редкие" to true))
+        val encoded = codec.encode(MessageTypes.LINK_STATUS, LinkStatusPayload(modes))!!
+        assertEquals(MessageTypes.LINK_STATUS to LinkStatusPayload(modes), codec.decode(encoded))
         val json = codec.encode(MessageTypes.LINK_STATUS, LinkStatusPayload(status))!!
         assertEquals(
             """{"type":"link_status","status":{"items":[{"id":"dQw4w9WgXcQ","title":"x","artist":"y","thumbnail":"t","duration_ms":0},""" +
@@ -230,6 +233,9 @@ class MessageCodecTest {
             RemoteAction.ClearQueued,
             RemoteAction.SetShuffle(true),
             RemoteAction.SetRepeat("one"),
+            RemoteAction.Radio("id"),
+            RemoteAction.Radio("id", choice = "Редкие"),
+            RemoteAction.Radio("id", station = "RDATseed", title = "Mix"),
             RemoteAction.SetAutoplay(false),
             RemoteAction.TakeOver,
         ).forEach { a ->
@@ -272,3 +278,4 @@ class MessageCodecTest {
         assertEquals(RemotePayload(RemoteAction.PlayTrack(track), from = "d"), payload)
     }
 }
+

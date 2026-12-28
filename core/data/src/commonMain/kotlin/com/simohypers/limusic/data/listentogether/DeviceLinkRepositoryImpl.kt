@@ -307,6 +307,7 @@ private fun LinkState.toDomain(paired: Boolean): DeviceLink {
                     dynamic = st.dynamic,
                     repeat = st.repeat,
                     source = st.source,
+                    radioModes = st.radioModes,
                     autoplay = st.autoplay,
                 )
             },
@@ -340,6 +341,7 @@ internal fun LinkRemote.toProtocol(): RemoteAction =
         LinkRemote.ClearQueued -> RemoteAction.ClearQueued
         is LinkRemote.SetShuffle -> RemoteAction.SetShuffle(on)
         is LinkRemote.SetRepeat -> RemoteAction.SetRepeat(mode)
+        is LinkRemote.Radio -> RemoteAction.Radio(video, choice, station, title)
         is LinkRemote.SetAutoplay -> RemoteAction.SetAutoplay(on)
         LinkRemote.TakeOver -> RemoteAction.TakeOver
     }
