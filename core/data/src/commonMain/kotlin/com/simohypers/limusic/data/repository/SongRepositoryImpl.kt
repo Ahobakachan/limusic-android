@@ -7,6 +7,8 @@ import com.simohypers.limusic.data.extension.getFullDataFromDB
 import com.simohypers.limusic.data.mapping.toListTrack
 import com.simohypers.limusic.data.mapping.toTrack
 import com.simohypers.limusic.data.mapping.toWatchEndpoint
+import com.simohypers.limusic.data.mapping.toYouTubeWatchEndpoint
+import com.simohypers.limusic.domain.repository.RadioMode
 import com.simohypers.limusic.domain.data.entities.QueueEntity
 import com.simohypers.limusic.domain.data.entities.DownloadState
 import com.simohypers.limusic.domain.data.entities.SongEntity
@@ -674,6 +676,9 @@ internal class SongRepositoryImpl(
                     }
             }
         }.flowOn(Dispatchers.IO)
+
+    override suspend fun radioModes(video: String, seed: String): List<RadioMode> =
+        youTube.radioModes(video, seed).map { RadioMode(it.label, it.selected, it.command?.toYouTubeWatchEndpoint()) }
 
     override fun getRadioFromEndpoint(endpoint: YouTubeWatchEndpoint): Flow<Resource<Pair<List<Track>, String?>>> =
         flow {

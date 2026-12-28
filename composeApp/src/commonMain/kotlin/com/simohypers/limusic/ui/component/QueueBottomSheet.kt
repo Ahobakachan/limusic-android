@@ -1,5 +1,6 @@
 package com.simohypers.limusic.ui.component
 
+import com.simohypers.limusic.domain.repository.RadioMode
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
@@ -7,6 +8,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.Crossfade
 import limusic.composeapp.generated.resources.drag_to_reorder
+import limusic.composeapp.generated.resources.error
 import com.simohypers.limusic.ui.icon.Lock
 import com.simohypers.limusic.ui.icon.LockOpen
 import androidx.compose.material3.IconButtonDefaults
@@ -22,6 +24,9 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -280,6 +285,58 @@ internal fun QueueTopBar(
             )
         }
     }
+    val video = items.getOrNull(current)?.videoId
+    if (!link.controlling && !musicServiceHandler.followingRoom && video != null) {
+        androidx.compose.runtime.key(video, queueData?.data?.playlistName) {
+            RadioFilters(video, musicServiceHandler)
+        }
+    }
+}
+
+@Composable
+private fun RadioFilters(video: String, handler: MediaPlayerHandler) {
+    var modes by remember { mutableStateOf(emptyList<RadioMode>()) }
+    var pending by remember { mutableStateOf<String?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(video) {
+        try {
+            modes = handler.radioFilters(video)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Discovery is optional. Offline queues stay available.
+        }
+    }
+    if (modes.isEmpty()) return
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        modes.forEach { mode ->
+            FilterChip(
+                selected = mode.selected,
+                enabled = pending == null,
+                label = { Text(mode.label + if (pending == mode.label) " …" else "") },
+                onClick = {
+                    if (!mode.selected && pending == null) {
+                        pending = mode.label
+                        failed = false
+                        scope.launch {
+                            try {
+                                modes = handler.radioFilters(video, mode.label)
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                throw e
+                            } catch (_: Exception) {
+                                failed = true
+                            } finally {
+                                pending = null
+                            }
+                        }
+                    }
+                },
+            )
+        }
+    }
+    if (failed) Text(stringResource(Res.string.error), modifier = Modifier.padding(horizontal = 16.dp))
 }
 
 /**

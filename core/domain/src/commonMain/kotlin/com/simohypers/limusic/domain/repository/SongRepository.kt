@@ -21,7 +21,11 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDateTime
 
+data class RadioMode(val label: String, val selected: Boolean, val command: YouTubeWatchEndpoint?)
+
 interface SongRepository {
+    suspend fun radioModes(video: String, seed: String): List<RadioMode> = emptyList()
+
     fun getAllSongs(limit: Int): Flow<List<SongEntity>>
 
     suspend fun setInLibrary(

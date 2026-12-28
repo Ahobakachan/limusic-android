@@ -1,5 +1,6 @@
 package com.simohypers.limusic.data.mediaservice
 
+import com.simohypers.limusic.domain.repository.RadioMode
 import com.simohypers.limusic.domain.mediaservice.queue.twinPositionMs
 import com.simohypers.limusic.domain.mediaservice.queue.switchVersion
 import com.simohypers.limusic.domain.mediaservice.queue.learnTwin
@@ -312,6 +313,43 @@ internal class MediaServiceHandlerImpl(
     // Queue state, declared above init: init starts the collectors and the save loop that use it.
 
     private val q = QueueState()
+    private data class Mix(val epoch: Long, val seed: String, val modes: List<RadioMode>)
+    private var mix: Mix? = null
+
+    override suspend fun radioFilters(video: String, choice: String?): List<RadioMode> {
+        val epoch = q.epoch
+        val oldSeed = q.radioSeed
+        val name = q.sourceName
+        fun valid() = !followingRoom && epoch == q.epoch && q.radioSeed == oldSeed &&
+            name == q.sourceName && q.items.getOrNull(q.current)?.videoId == video
+        if (!valid() || !(q.radio || q.sourceId?.isRadioQueueId() == true ||
+                (playlistType == PlaylistType.RADIO && name != null))) return emptyList()
+        val cached = mix?.takeIf { it.epoch == epoch }
+        val seed = cached?.seed ?: oldSeed ?: "RDAMVM$video"
+        if (choice == null) {
+            if (cached != null) return cached.modes
+            val modes = songRepository.radioModes(video, seed)
+            if (!valid()) return emptyList()
+            if (modes.isNotEmpty()) mix = Mix(epoch, seed, modes)
+            return modes
+        }
+        val modes = checkNotNull(cached).modes
+        val command = modes.first { it.label == choice }.command
+        val endpoint = (command ?: YouTubeWatchEndpoint()).copy(
+            videoId = command?.videoId ?: video, playlistId = command?.playlistId ?: seed)
+        val rows = songRepository.getRadioFromEndpoint(endpoint).lastOrNull()?.data?.first.orEmpty()
+        check(valid() && mix === cached && q.hydrating == null)
+        val seen = q.items.take(q.current + 1).mapTo(HashSet()) { it.videoId }
+        check(rows.any { it.videoId !in seen })
+        if (!stickyShuffle) q.shuffleOrig = null
+        q.spliceRadio(rows, endpoint.playlistId ?: seed, name)
+        playlistType = PlaylistType.RADIO
+        val updated = modes.map { it.copy(selected = it.label == choice) }
+        mix = Mix(epoch, seed, updated)
+        sync()
+        return updated
+    }
+
 
     /** Bumped by every load the user starts; a network answer for an older one is dropped. */
     private var generation = 0L
@@ -1178,6 +1216,7 @@ internal class MediaServiceHandlerImpl(
         items.subList(after, items.size).let { rest -> freshen(rest, heardLately(rest)) }
         if (q.items.getOrNull(q.current)?.videoId == seedVideoId && player.mediaItemCount > 0) {
             if (!stickyShuffle) q.shuffleOrig = null
+            mix = null
             q.spliceRadio(items, seed, name)
             playlistType = PlaylistType.RADIO
             sync()

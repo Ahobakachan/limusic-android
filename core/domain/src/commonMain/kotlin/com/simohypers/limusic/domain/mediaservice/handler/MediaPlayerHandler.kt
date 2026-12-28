@@ -1,5 +1,6 @@
 package com.simohypers.limusic.domain.mediaservice.handler
 
+import com.simohypers.limusic.domain.repository.RadioMode
 import com.simohypers.limusic.domain.data.entities.NewFormatEntity
 import com.simohypers.limusic.domain.data.entities.SongEntity
 import com.simohypers.limusic.domain.data.model.browse.album.Track
@@ -38,6 +39,8 @@ interface MediaPlayerHandler {
     suspend fun onPlayerEvent(playerEvent: PlayerEvent)
 
     fun toggleRadio()
+
+    suspend fun radioFilters(video: String, choice: String? = null): List<RadioMode> = emptyList()
 
     /** The Song/Video switch: the playing track on its other version, from the same moment. */
     fun switchVersion()

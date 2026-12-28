@@ -1801,6 +1801,35 @@ class YouTube {
             )
         }
 
+    data class RadioMode(val label: String, val selected: Boolean, val command: WatchEndpoint?)
+
+    suspend fun radioModes(video: String, seed: String): List<RadioMode> {
+        val raw = ytMusic.next(WEB_REMIX, video, seed, null, null, null, null).body<JsonObject>()
+        return parseRadioModes(raw)
+    }
+
+    internal fun parseRadioModes(raw: JsonObject): List<RadioMode> {
+        fun JsonObject.str(key: String) = (get(key) as? JsonPrimitive)?.contentOrNull
+        fun JsonObject.obj(key: String) = get(key) as? JsonObject
+        return raw.findAll("chipCloudChipRenderer").mapNotNull { node ->
+            val chip = node as? JsonObject ?: return@mapNotNull null
+            val text = chip.obj("text") ?: return@mapNotNull null
+            val runs = text["runs"] as? kotlinx.serialization.json.JsonArray
+            val label = (runs?.firstOrNull() as? JsonObject)?.str("text") ?: text.str("simpleText") ?: return@mapNotNull null
+            val selected = chip.str("isSelected") == "true"
+            val nav = chip.obj("navigationEndpoint")
+            val ep = nav?.obj("queueUpdateCommand")?.obj("fetchContentsCommand")?.obj("watchEndpoint")
+                ?: nav?.obj("watchEndpoint")
+            val command = ep?.takeIf { it.str("params") != null || it.str("playlistId") != null }?.let {
+                WatchEndpoint(videoId = it.str("videoId"), playlistId = it.str("playlistId"),
+                    playlistSetVideoId = it.str("playlistSetVideoId"), params = it.str("params"),
+                    index = it.str("index")?.toIntOrNull())
+            }
+            if (label.isBlank() || (!selected && command == null)) return@mapNotNull null
+            RadioMode(label, selected, command)
+        }.distinctBy { it.label }.takeIf { it.size > 1 }.orEmpty()
+    }
+
     suspend fun next(
         endpoint: WatchEndpoint,
         continuation: String? = null,
